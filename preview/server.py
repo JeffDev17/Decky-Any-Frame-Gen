@@ -35,6 +35,7 @@ GAMES = [
     ("1716740", "Starfield", {"Starfield.exe": "", "nvngx_dlss.dll": ""}),
     ("2124490", "SILENT HILL 2", {"SHProto-Win64-Shipping.exe": "", "nvngx_dlss.dll": ""}),
     ("3949040", "RV There Yet?", {"Ride/Binaries/Win64/Ride-Win64-Shipping.exe": "", "Engine/Plugins/DLSS/nvngx_dlss.dll": ""}),
+    ("2863640", "The Midnight Walk", {"TheMidnightWalk/Binaries/Win64/TheMidnightWalk-Win64-Shipping.exe": "", "Engine/Plugins/DLSS/nvngx_dlss.dll": ""}),
     ("2050650", "Resident Evil 4", {"re4.exe": "", "nvngx_dlss.dll": "", "OptiScaler.ini": "", "dxgi.dll": ""}),
 ]
 # Two games that Decky Framegen had set up before, laid out the way it leaves them.
@@ -143,7 +144,7 @@ def serve(port, real):
     wait = lambda coroutine: asyncio.run_coroutine_threadsafe(coroutine, loop).result(700)  # noqa: E731
     wait(plugin._main())
 
-    own = deck.steam / "steamapps/compatdata/3949040/pfx/drive_c/users/steamuser/AppData/Local/Ride/Saved/Config/Windows/GameUserSettings.ini"
+    own = deck.steam / "steamapps/compatdata/2863640/pfx/drive_c/users/steamuser/AppData/Local/TheMidnightWalk/Saved/Config/Windows/GameUserSettings.ini"
     own.parent.mkdir(parents=True)
     own.write_text("quality=3")
 

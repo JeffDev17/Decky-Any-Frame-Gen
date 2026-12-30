@@ -75,6 +75,9 @@ export function knownLine(g: GameDetail): Line | null {
   if (g.known.listed) return { sign: "ok", text: `Known to work with OptiScaler${g.known.inputs.length ? `, through ${g.known.inputs.join(", ")}` : ""}` };
   return g.known.patch ? { sign: "ok", text: "OptiPatcher has a fix for this game" } : null;
 }
+/** A mistake in the game itself that the player has to know about, while OptiScaler is chosen for it. */
+export const quirk = (g: GameDetail, draft: Setup): string =>
+  g.known.reversed && toolsOf(draft).includes("optiscaler") ? "This game's DLSS option is reversed. Choose Off to turn DLSS on." : "";
 const CHECKS: Record<string, Sign> = { waiting: "can", working: "ok", off: "no", idle: "wait", missing: "no" };
 /** How it went the last time the game was played. */
 export const checkLine = (g: GameDetail): Line | null => g.check.state ? { sign: CHECKS[g.check.state], text: g.check.text } : null;

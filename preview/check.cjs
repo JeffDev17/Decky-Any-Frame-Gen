@@ -123,7 +123,7 @@ const shots = process.env.SHOTS;
   });
   await step("the plugin finds out what a game needs, and whether it worked", async () => {
     const played = async (how) => { await lab.locator("#played").selectOption(how); await lab.locator("#open").selectOption("367520"); await page.waitForTimeout(2300); await lab.locator("#open").selectOption(""); await page.waitForTimeout(2300); };
-    await lab.getByRole("button", { name: "Full screen" }).click(); await press("Games"); await press("Steam 11"); await press("RV There Yet?", false);
+    await lab.getByRole("button", { name: "Full screen" }).click(); await press("Games"); await press("Steam 12"); await press("The Midnight Walk", false);
     await see("Known to work with OptiScaler, through DLSS"); await see(/Unreal Engine/); await see("Best for this game: OptiScaler + MAKO"); await shot("50-known");
     /** A notice shows whole: nothing cut off, and its badge in the middle of its box. */
     const neat = async (title) => {
@@ -133,25 +133,34 @@ const shots = process.env.SHOTS;
       assert.equal(cut, false, title + " is cut off"); assert.ok(off < 1.5, title + " badge is off centre by " + off); assert.ok(share < 0.65, title + " badge fills its box");
     };
     await press("Set it up for me"); await see("Play it once with DLSS on. Then this page says whether it worked"); await shot("51-waiting");
-    await played("off"); await press("Games"); await press("RV There Yet?", false); await see("The game turned DLSS off again"); await shot("52-off");
-    await press("Keep DLSS on"); await see("Done. Open the game and turn DLSS on. It should stay on."); assert.match(await launch("3949040"), /%command% -ExecCmds="r\.NGX\.DLSS\.Enable 1,/); await shot("56-keep");
-    const keep = deck.locator(".afg-setting", { hasText: "Keep DLSS on" }), flip = async (to, there) => { await keep.getByRole("button", { name: to, exact: true }).click(); for (let i = 0; i < 40 && /ExecCmds/.test(await launch("3949040")) !== there; i++) await page.waitForTimeout(150); assert.equal(/ExecCmds/.test(await launch("3949040")), there); await see("All set. You can open the game."); await solid(keep); };
+    await played("off"); await press("Games"); await press("The Midnight Walk", false); await see("The game turned DLSS off again"); await shot("52-off");
+    await press("Keep DLSS on"); await see("Done. Open the game and turn DLSS on. It should stay on."); assert.match(await launch("2863640"), /%command% -ExecCmds="r\.NGX\.DLSS\.Enable 1,/); await shot("56-keep");
+    const keep = deck.locator(".afg-setting", { hasText: "Keep DLSS on" }), flip = async (to, there) => { await keep.getByRole("button", { name: to, exact: true }).click(); for (let i = 0; i < 40 && /ExecCmds/.test(await launch("2863640")) !== there; i++) await page.waitForTimeout(150); assert.equal(/ExecCmds/.test(await launch("2863640")), there); await see("All set. You can open the game."); await solid(keep); };
     await press("OptiScaler"); await flip("Off", false);
     await flip("On", true); await shot("58-keep-setting"); await press("This game");
-    await played("off"); await press("Games"); await press("RV There Yet?", false); await see("The game turned DLSS off again");
+    await played("off"); await press("Games"); await press("The Midnight Walk", false); await see("The game turned DLSS off again");
     await press("Reset the game's own options"); await see("Done. Open the game and turn it on again."); await see("Put my own options back"); await shot("53-reset");
-    await played("missing"); await press("Games"); await press("RV There Yet?", false); await see("The game started without OptiScaler"); await shot("54-missing");
-    await press("Load it another way"); await see("Changed. Open the game to see if it loads now."); assert.equal(await launch("3949040"), 'WINEDLLOVERRIDES="winmm=n,b" ~/.local/bin/mako-run %command% -ExecCmds="r.NGX.DLSS.Enable 1,r.TemporalAA.Upscaler 1,r.AntiAliasingMethod 4"');
-    await played("works"); await press("Games"); await press("RV There Yet?", false); await see("It works: OptiScaler draws this game's picture"); await shot("55-works");
-    await lab.locator("#open").selectOption("3949040"); await neat("Starting with"); await shot("60-notice-start");
+    await played("missing"); await press("Games"); await press("The Midnight Walk", false); await see("The game started without OptiScaler"); await shot("54-missing");
+    await press("Load it another way"); await see("Changed. Open the game to see if it loads now."); assert.equal(await launch("2863640"), 'WINEDLLOVERRIDES="winmm=n,b" ~/.local/bin/mako-run %command% -ExecCmds="r.NGX.DLSS.Enable 1,r.TemporalAA.Upscaler 1,r.AntiAliasingMethod 4"');
+    await played("works"); await press("Games"); await press("The Midnight Walk", false); await see("It works: OptiScaler draws this game's picture"); await shot("55-works");
+    await lab.locator("#open").selectOption("2863640"); await neat("Starting with"); await shot("60-notice-start");
     await lab.locator("#played").selectOption("works"); await neat("Up and running"); await see("MAKO 2x"); await shot("61-notice-on");
     await lab.locator("#played").selectOption("off"); await deck.getByRole("alert").getByText("The game turned it off").waitFor({ timeout: 9000 }); await neat("Opti stopped"); await shot("62-notice-off");
     await lab.locator("#open").selectOption(""); await lab.locator("#played").selectOption("works"); await press("Tools"); await see("Notice when a game starts"); await shot("63-notice-setting"); await press("This game");
     await lab.getByRole("button", { name: "Small panel" }).click(); await see("It works: OptiScaler draws this game's picture"); await shot("56-works-small");
-    await lab.locator("#played").selectOption("off"); await press("Change game", false); await press("RV There Yet?", false); await see("The game turned DLSS off again"); await shot("57-off-small");
+    await lab.locator("#played").selectOption("off"); await press("Change game", false); await press("The Midnight Walk", false); await see("The game turned DLSS off again"); await shot("57-off-small");
+    // A game whose own menu has DLSS reversed: the page says what to choose, and offers nothing that would not help.
+    await lab.locator("#played").selectOption("works"); await lab.getByRole("button", { name: "Full screen" }).click(); await press("Games"); await press("RV There Yet?", false);
+    await press("Set it up for me"); await see("This game's DLSS option is reversed. Choose Off to turn DLSS on."); await see(/once with DLSS set to Off/); await shot("64-reversed-waiting");
+    await played("off"); await press("Games"); await press("RV There Yet?", false); await see(/DLSS did not stay on/); await see("This game's DLSS option is reversed. Choose Off to turn DLSS on."); await shot("65-reversed-off");
+    assert.equal(await deck.getByRole("button", { name: "Keep DLSS on" }).count() + await deck.getByRole("button", { name: "Reset the game's own options" }).count(), 0);
+    await press("OptiScaler"); await see("Output"); assert.equal(await deck.getByText("Keep DLSS on").count(), 0);
+    await lab.locator("#played").selectOption("works"); await lab.locator("#open").selectOption("3949040"); await neat("Up and running");
+    await lab.locator("#played").selectOption("off"); await deck.getByRole("alert").getByText("Set DLSS to Off in-game").waitFor({ timeout: 9000 }); await shot("66-reversed-notice");
+    await lab.locator("#open").selectOption(""); await lab.getByRole("button", { name: "Small panel" }).click(); await press("This game"); await see(/DLSS option is reversed/); await shot("67-reversed-small");
   });
   await step("the plugin updates itself through Decky", async () => {
-    await press("This game"); await see("Any Frame Gen 0.2.0 is out. You have 0.1.8"); await shot("40-update");
+    await press("This game"); await see("Any Frame Gen 0.2.0 is out. You have 0.1.9"); await shot("40-update");
     await deck.getByRole("button", { name: /^Update/ }).click(); await see(/Downloading/); await shot("41-update-download");
     await see("Update Any Frame Gen"); await shot("42-decky-asks"); await deck.getByRole("dialog").getByRole("button", { name: "Update", exact: true }).click();
   });

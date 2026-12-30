@@ -64,6 +64,11 @@ test("games from other launchers", () => {
   assert.deepEqual(m.kindsOf(game({ source: "steam" })), ["upscaler", "framegen"]);
   assert.deepEqual(m.kindsOf(game({ source: "emudeck" })), ["framegen"]);
 });
+test("a game with its DLSS option reversed says so while OptiScaler is chosen", () => {
+  const g = game({ known: { listed: true, reversed: true, inputs: ["DLSS"] } });
+  assert.match(m.quirk(g, { upscaler: "optiscaler", framegen: "none" }), /Choose Off to turn DLSS on/);
+  assert.equal(m.quirk(g, { upscaler: "none", framegen: "mako" }), "");
+});
 test("what is known, found and checked", () => {
   const known = (more) => ({ known: { listed: false, fails: false, inputs: [], patch: false, ...more } });
   assert.equal(m.knownLine(game()), null);

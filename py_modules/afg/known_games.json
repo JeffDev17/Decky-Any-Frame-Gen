@@ -473,7 +473,7 @@
   "routine": {"name": "ROUTINE", "works": true, "inputs": ["DLSS"]},
   "runefactoryguardiansofazuma": {"name": "Rune Factory Guardians of Azuma", "works": true, "inputs": ["DLSS"], "page": "https://github.com/optiscaler/OptiScaler/wiki/Rune-Factory-Guardians-of-Azuma"},
   "runescapedragonwilds": {"name": "Runescape: Dragonwilds", "works": true, "inputs": ["DLSS", "FSR"]},
-  "rvthereyet": {"name": "RV There Yet?", "works": true, "inputs": ["DLSS"]},
+  "rvthereyet": {"name": "RV There Yet?", "works": true, "inputs": ["DLSS"], "reversed": true},
   "sackboyabigadventure": {"name": "Sackboy: A Big Adventure", "works": true, "inputs": ["DLSS"], "page": "https://github.com/optiscaler/OptiScaler/wiki/Sackboy-‐-A-Big-Adventure"},
   "sagasoflumin": {"name": "Sagas of Lumin", "works": true, "inputs": ["DLSS", "FSR"]},
   "saintsrow": {"name": "Saints Row", "works": true, "inputs": ["FSR"]},

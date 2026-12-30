@@ -77,8 +77,10 @@ class Reading(unittest.TestCase):
 
 
 class KnownSetups(DeckCase):
+    name = "Some Unreal Game"       # not on the list; RV There Yet? itself has its menu reversed
+
     def rv(self, **more):
-        return self.add_game("3949040", "RV There Yet?", files={EXE: "x", "Engine/nvngx_dlss.dll": ""}, **more)
+        return self.add_game("3949040", self.name, files={EXE: "x", "Engine/nvngx_dlss.dll": ""}, **more)
 
     def play(self, folder, text=None, ago=0):
         """The game ran after the setup went in, leaving this log."""
@@ -96,10 +98,11 @@ class KnownSetups(DeckCase):
         return path
 
     def test_patch_goes_in_by_itself_and_out_again(self):
+        self.name = "The Midnight Walk"
         folder = self.rv()
         before = self.snapshot(folder)
         shown = self.show("3949040")
-        self.assertEqual((True, True, ["DLSS"], "Unreal Engine"),
+        self.assertEqual((True, True, ["DLSS", "FSR"], "Unreal Engine"),
                          (shown["known"]["listed"], shown["known"]["patch"], shown["known"]["inputs"], shown["engine"]))
         self.ok(self.apply("3949040", "optiscaler"))
         self.assertEqual("patch 0.45", (folder / WIN / "plugins/OptiPatcher.asi").read_text())
@@ -165,6 +168,24 @@ class KnownSetups(DeckCase):
         self.assertEqual("", self.ok(games.RestoreGame(self.app)("3949040", options))["launch_options"])
         self.assertEqual(before, self.snapshot(folder))
         self.assertEqual("", self.app.store.prefs("3949040")["values"].get("keep", ""))
+
+    def test_a_menu_with_dlss_reversed(self):
+        self.name = "RV There Yet?"
+        folder, own = self.rv(), self.options_file()
+        self.ok(self.apply("3949040", "optiscaler"))
+        shown = self.show("3949040")
+        self.assertIn("set DLSS to Off", shown["hint"])
+        self.assertTrue(shown["known"]["reversed"])
+        self.assertIn("DLSS set to Off", shown["check"]["text"])
+        self.assertNotIn("keep", [s["key"] for s in shown["settings"]["optiscaler"]])
+        off = log(("10:00:00", "Creating new xess upscaler"), ("10:00:04", "releasing feature with id 1"), ("10:20:00", "bye"))
+        self.play(folder, off)
+        check = self.show("3949040")["check"]
+        self.assertEqual(("off", ""), (check["state"], check["fix"]))
+        self.assertIn("Set it to Off", check["text"])
+        seen = self.ok(games.WatchGame(self.app)("3949040", 0))["tools"][0]
+        self.assertEqual(("dropped", "Set DLSS to Off in-game"), (seen["state"], seen["text"]))
+        self.assertTrue(own.exists())
 
     def test_switching_keep_on_is_not_forgotten(self):
         self.rv()

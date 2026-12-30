@@ -22,7 +22,7 @@ export interface Setting {
   key: string; label: string; help: string; group: string; value: string; options: { value: string; name: string }[];
 }
 /** What the base of games says about one. */
-export interface Known { listed: boolean; fails: boolean; inputs: string[]; patch: boolean; page: string }
+export interface Known { listed: boolean; fails: boolean; inputs: string[]; patch: boolean; page: string; reversed: boolean }
 /** Whether the setup worked the last time the game was played, and the one step that may help. */
 export interface Check { state: "" | "waiting" | "working" | "off" | "idle" | "missing"; text: string; fix: string; label: string; about: string }
 export interface GameDetail extends GameRow {

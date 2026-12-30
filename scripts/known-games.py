@@ -40,6 +40,11 @@ def argument(notes):
     return found.group(0) if found and not re.search(unsure, notes, re.I) else ""
 
 
+# Found by us, on a real Deck. In RV There Yet?'s WG_OptionMenu the choices are [On, Off], and the script that applies
+# them takes the second one as on.
+OURS = {"rvthereyet": {"reversed": True}}
+
+
 def games(wiki):
     out = {}
     for name, works, inputs, _, notes, *_ in rows((wiki / "Compatibility-List.md").read_text("utf-8")):
@@ -52,6 +57,8 @@ def games(wiki):
             entry["page"] = WIKI + link.group(2)
         entry.update({k: v for k, v in (("load_as", load_as(notes)), ("args", argument(notes))) if v})
         out[key(shown)] = entry
+    for name, facts in OURS.items():
+        out[name].update(facts)
     return out
 
 

@@ -167,7 +167,8 @@ class ShowGame(GameOperation):
     @staticmethod
     def _known(ctx: GameContext) -> Dict[str, Any]:
         known = ctx.known
-        return {"listed": known.listed, "fails": known.fails, "inputs": known.inputs, "patch": known.patch, "page": known.page}
+        return {"listed": known.listed, "fails": known.fails, "inputs": known.inputs, "patch": known.patch, "page": known.page,
+                "reversed": known.reversed}
 
     @staticmethod
     def _notes(game: Game) -> List[str]:

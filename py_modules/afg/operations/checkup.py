@@ -46,6 +46,8 @@ def look(app: Any, ctx: GameContext, record: Optional[Dict[str, Any]]) -> Check:
         if not _logging(record):
             return Check()
         if ctx.game.played <= record["applied_at"] or open_now:
+            if ctx.known.reversed:
+                return Check("waiting", "Play it once with DLSS set to Off. Then this page says whether it worked", *back)
             return Check("waiting", "Play it once with %s on. Then this page says whether it worked" % name, *back)
         ways = [w for w in app.tools["optiscaler"].ways(ctx) if w != record["prefs"].get("proxy")]
         if ways and not ctx.prefs.get("proxy"):
@@ -59,6 +61,8 @@ def look(app: Any, ctx: GameContext, record: Optional[Dict[str, Any]]) -> Check:
     state = "off" if seen.upscaler else "idle"
     text = "The game turned %s off again" % name if seen.upscaler else \
         "OptiScaler is running, but %s is off in the game" % name
+    if ctx.known.reversed:
+        return Check(state, "DLSS did not stay on. Set it to Off each time you change the graphics", *back)
     if open_now:                                    # it may still be in its first menu
         return Check(state, text if seen.upscaler else "OptiScaler is running. Turn on %s in the game" % name)
     if seen.upscaler and not kept and not record["prefs"].get("keep") and app.tools["optiscaler"].can_keep(ctx):
@@ -84,6 +88,8 @@ def upscaler_now(ctx: GameContext, record: Dict[str, Any], since: float) -> Opti
         return "off", "It did not load"
     if seen.on:
         return "on", ""
+    if ctx.known.reversed:
+        return "dropped" if seen.upscaler else "ready", "Set DLSS to Off in-game"
     return ("dropped", "The game turned it off") if seen.upscaler else ("ready", "Turn on %s in-game" % name)
 
 

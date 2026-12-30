@@ -9,7 +9,7 @@ const ok = (data: object) => ({ ok: true, data: copy(data), code: "", message: "
 const no = (code: string, message: string) => ({ ok: false, data: {}, code, message });
 const plain = (): Setup => ({ upscaler: "none", framegen: "none" });
 
-const game = (appid: string, name: string, features: string[], more = {}) => ({ appid, name, features, setup: plain(), status: "none", anticheat: false, windows: true, versions: {} as Record<string, string>, values: {} as Record<string, string>, source: "steam", detail: "", steam: appid, keep: "steam", notes: [] as string[], blocked: "", engine: "", played: "", reset: false, way: 0, known: { listed: true, fails: false, inputs: features.includes("xess") ? ["DLSS", "XeSS"] : ["DLSS"], patch: false, page: "" }, ...more });
+const game = (appid: string, name: string, features: string[], more = {}) => ({ appid, name, features, setup: plain(), status: "none", anticheat: false, windows: true, versions: {} as Record<string, string>, values: {} as Record<string, string>, source: "steam", detail: "", steam: appid, keep: "steam", notes: [] as string[], blocked: "", engine: "", played: "", reset: false, way: 0, known: { listed: true, fails: false, inputs: features.includes("xess") ? ["DLSS", "XeSS"] : ["DLSS"], patch: false, page: "", reversed: false }, ...more });
 const added = (appid: string, name: string, source: string, detail: string, more = {}) => game(appid, name, [], { source, detail, keep: "shortcut", ...more });
 const dolphin = { notes: ["Dolphin is a Flatpak app, so MAKO loads in everything it runs", "In Dolphin's graphics settings, choose Vulkan"] };
 const recomp = { keep: "own", steam: "", notes: ["If nothing changes, choose Vulkan in the game's graphics settings"] };
@@ -18,14 +18,15 @@ const games = [
   game("1091500", "Cyberpunk 2077", ["dlss", "dlssg", "fsr31", "xess"]), game("870780", "Control Ultimate Edition", ["dlss"]),
   game("1245620", "ELDEN RING", [], { anticheat: true }), game("1203620", "Enshrouded", ["dlss"]),
   game("1551360", "Forza Horizon 5", ["dlss"], { anticheat: true }), game("367520", "Hollow Knight", [], { windows: false }),
-  game("3949040", "RV There Yet?", ["dlss"], { engine: "Unreal Engine", known: { listed: true, fails: false, inputs: ["DLSS"], patch: true, page: "" } }), game("2050650", "Resident Evil 4", ["dlss"]),
+  game("3949040", "RV There Yet?", ["dlss"], { engine: "Unreal Engine", known: { listed: true, fails: false, inputs: ["DLSS"], patch: true, page: "", reversed: true } }),
+  game("2863640", "The Midnight Walk", ["dlss"], { engine: "Unreal Engine", known: { listed: true, fails: false, inputs: ["DLSS"], patch: true, page: "" } }), game("2050650", "Resident Evil 4", ["dlss"]),
   game("2124490", "SILENT HILL 2", ["dlss"]), game("1817070", "Marvel's Spider-Man Remastered", ["dlss", "xess"]), game("1716740", "Starfield", ["dlss"]),
   added("3000000001", "Super Mario Sunshine", "emudeck", "Dolphin", dolphin), added("3000000002", "Metroid Prime", "emudeck", "Dolphin", dolphin),
   added("3000000003", "Shadow of the Colossus", "emudeck", "PCSX2", { notes: ["In PCSX2's graphics settings, choose Vulkan"] }),
   added("10000000001", "Zelda 64: Recompiled", "recomp", "Recomp", recomp), added("10000000002", "Sonic Unleashed Recompiled", "recomp", "Recomp", recomp),
   added("3000000004", "Hades", "heroic", "Heroic", { blocked: heroic }), added("3000000005", "Celeste", "other", "Added to Steam")];
 const sources = [["steam", "Steam", ""], ["emudeck", "EmuDeck", ""], ["recomp", "RecompLauncher", ""], ["heroic", "Heroic", heroic], ["other", "Other", ""]];
-const self = { version: "0.1.8", latest: "", update: false, url: "https://github.com/JeffDev17/Decky-Any-Frame-Gen/releases", size_mb: 28 };
+const self = { version: "0.1.9", latest: "", update: false, url: "https://github.com/JeffDev17/Decky-Any-Frame-Gen/releases", size_mb: 28 };
 const theirs: Record<string, string> = { "1716740": "Decky Framegen", "2124490": "Decky Framegen", "2050650": "" }, held: Record<string, string> = {};
 const notices = { on: true };
 const others = { hidden: false, plugin: true };
@@ -61,6 +62,8 @@ function check(g: (typeof games)[0]) {
   if (!/opti/.test(g.setup.upscaler)) return line("", "");
   if (g.played === "works") return line("working", "It works: OptiScaler draws this game's picture");
   if (g.played === "missing") return line("missing", "The game started without OptiScaler", "way", "Load it another way", `Puts it in as ${ways[(g.way + 1) % 3]}.dll, which this game may load instead.`);
+  if (g.known.reversed) return g.played === "off" ? line("off", "DLSS did not stay on. Set it to Off each time you change the graphics")
+    : line("waiting", "Play it once with DLSS set to Off. Then this page says whether it worked");
   if (g.played === "off") return line("off", "The game turned DLSS off again", ...(!g.reset && !g.values.keep && g.engine === "Unreal Engine" ? ["keep", "Keep DLSS on", "Starts the game with an order that its own menu can't undo. Change the graphics first, then play."] : g.reset ? back : g.engine ? ["options", "Reset the game's own options", "Its graphics, sound and mouse options start fresh. A copy is kept. Then turn on only DLSS."] : []));
   return line("waiting", "Play it once with DLSS on. Then this page says whether it worked", ...back);
 }
@@ -95,7 +98,7 @@ const calls: Record<string, (...a: any[]) => any> = {
     const helix = g.setup.upscaler === "optiscaler+helixsr";
     return ok({ ...g, check: check(g), other: { found: id in theirs, who: theirs[id] ?? "", can: !!theirs[id] }, status: status(g), folder: ".", folders: ["."], running: open === id, hint: g.setup.upscaler === "none" ? "" : g.setup.upscaler === "helixsr" ? "In the game, choose AMD FSR" : "In the game, turn on DLSS",
       options: { upscaler: ["none", "optiscaler", "optiscaler+helixsr", "helixsr"].map(option), framegen: ["none", "mako"].map(option) },
-      settings: { optiscaler: controls.filter((c) => c.key !== "keep" || g.engine === "Unreal Engine").map((c) => ({ ...c, value: g.values[c.key] ?? (c.key === "output" && helix ? "fsr31" : c.value) })), helixsr: [], mako: [] } });
+      settings: { optiscaler: controls.filter((c) => c.key !== "keep" || (g.engine === "Unreal Engine" && !g.known.reversed)).map((c) => ({ ...c, value: g.values[c.key] ?? (c.key === "output" && helix ? "fsr31" : c.value) })), helixsr: [], mako: [] } });
   },
   async apply_setup(id: string, upscaler: string, framegen: string) {
     const g = find(id), next = { upscaler, framegen };
@@ -118,7 +121,7 @@ const calls: Record<string, (...a: any[]) => any> = {
   watch_game(id: string) {
     const g = find(id), opti = ({ works: "on", off: "dropped" } as Record<string, string>)[g.played] ?? "off";
     return ok({ name: g.name, setup: g.setup, status: status(g), tools: used(g.setup).filter((t) => t !== "helixsr").map((t) => t === "mako" ? { id: t, name: "MAKO", state: g.played === "works" || !/opti/.test(g.setup.upscaler) ? "on" : "off", text: "2x" }
-      : { id: t, name: "OptiScaler", state: opti, text: opti === "dropped" ? "The game turned it off" : "" }) });
+      : { id: t, name: "OptiScaler", state: opti, text: opti === "dropped" ? (g.known.reversed ? "Set DLSS to Off in-game" : "The game turned it off") : "" }) });
   },
   find_others: () => ok({ hidden: others.hidden, games: Object.entries(theirs).map(([appid, who]) => ({ appid, name: find(appid).name, who })),
     plugins: others.plugin ? [{ id: "Decky-Framegen", name: "Decky Framegen", games: Object.keys(theirs).filter((a) => theirs[a]).map((a) => find(a).name) }] : [] }),

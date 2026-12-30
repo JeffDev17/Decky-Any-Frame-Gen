@@ -27,6 +27,7 @@ class Known:
     load_as: str = ""                   # the file name this game needs
     args: str = ""                      # the launch argument this game needs
     page: str = LIST
+    reversed: bool = False              # its menu has DLSS the wrong way round: Off turns it on
     patch: bool = False                 # OptiPatcher has a fix for this very program
 
 
@@ -48,4 +49,4 @@ class KnownGames:
         if not entry:
             return Known(patch=patch)
         return Known(True, bool(entry.get("fails")), list(entry.get("inputs", [])), entry.get("load_as", ""),
-                     entry.get("args", ""), entry.get("page", LIST), patch)
+                     entry.get("args", ""), entry.get("page", LIST), bool(entry.get("reversed")), patch)

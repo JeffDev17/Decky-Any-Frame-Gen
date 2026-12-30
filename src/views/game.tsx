@@ -1,6 +1,6 @@
 import { Focusable } from "@decky/ui";
 import type { GameDetail, GameRow, Kind, Source } from "../backend";
-import { bestSetup, checkLine, foundText, knownLine, kindsOf, shelves, applyButton, managedBy, managedText, choiceName, iconOf, option, optionLine, rowLine, sameSetup, setupName, step, steps } from "../model";
+import { bestSetup, checkLine, foundText, knownLine, kindsOf, shelves, applyButton, managedBy, managedText, quirk, choiceName, iconOf, option, optionLine, rowLine, sameSetup, setupName, step, steps } from "../model";
 import { apply, applyBest, change, choose, draft, draftOf, fix, game, restore, set, useApp } from "../state";
 import { OtherHere } from "./others";
 import { Art, Button, Icon, Note, Progress, Row, Sign, signColor } from "../ui/parts";
@@ -37,6 +37,7 @@ export function Actions({ g, small }: { g: GameDetail; small?: boolean }) {
     <div className="afg-col">
       {steps(g, d, s.tools).map((l) => <Row key={l.text} line={l} />)}
       {known && <Row line={known} />}
+      {quirk(g, d) && <Note notice={{ good: false, text: quirk(g, d) }} />}
       {!small && <Checkup g={g} />}
       {open && <Note notice={{ good: false, text: "This game is open. Close it to switch tools." }} />}
       {notice && !s.busy && !(notice.good && (open || !["", "waiting"].includes(g.check.state))) && <Note notice={notice} />}

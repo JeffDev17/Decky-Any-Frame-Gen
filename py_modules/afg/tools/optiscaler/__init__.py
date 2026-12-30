@@ -89,7 +89,7 @@ class OptiScaler(DownloadedTool):
 
     @staticmethod
     def can_keep(ctx: GameContext) -> bool:
-        return ctx.contents.engine == "Unreal Engine" and "DLSS" in (ctx.known.inputs or ["DLSS"])
+        return ctx.contents.engine == "Unreal Engine" and not ctx.known.reversed and "DLSS" in (ctx.known.inputs or ["DLSS"])
 
     def _proxy(self, ctx: GameContext) -> str:
         return next(iter(self.ways(ctx)), "")
@@ -144,5 +144,6 @@ class OptiScaler(DownloadedTool):
         if plan.prefs["patcher"]:
             plan.files.append(FileChange(self._patcher, ctx.path("plugins/" + PATCHER)))
             plan.ini.append(("Plugins", "LoadAsiPlugins", "true"))
-        plan.hint = "In the game, turn on %s" % ctx.known.inputs[0] if ctx.known.inputs else \
+        plan.hint = "In the game, set DLSS to Off" if ctx.known.reversed else \
+            "In the game, turn on %s" % ctx.known.inputs[0] if ctx.known.inputs else \
             "In the game, choose DLSS, or FSR if there is no DLSS"
