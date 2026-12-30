@@ -1,6 +1,7 @@
 import { DialogButton, Focusable, GamepadButton } from "@decky/ui";
 import { useLayoutEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
+import qrcode from "qrcode-generator";
 import type { Line, Sign as SignName } from "../model";
 import type { Busy, Notice } from "../state";
 import { picture } from "../steam";
@@ -38,8 +39,8 @@ export function NoticeBadge({ good }: { good: boolean }) {
   const color = SIGNS[good ? "ok" : "no"][1];
   return (
     <div style={{ width: "100%", height: "100%", display: "flex", alignItems: "center", justifyContent: "center" }}>
-      <div style={{ boxSizing: "border-box", width: 38, height: 38, flex: "none", display: "flex", alignItems: "center", justifyContent: "center", borderRadius: "50%", border: `2px solid ${color}`, background: `${color}2e` }}>
-        <Icon name={good ? "M5 12.5l4.5 4.5L19 7.5" : "M12 6v7 M12 17.5h.01"} color={color} size={22} width={3} />
+      <div style={{ boxSizing: "border-box", width: 26, height: 26, flex: "none", display: "flex", alignItems: "center", justifyContent: "center", borderRadius: "50%", border: `2px solid ${color}`, background: `${color}2e` }}>
+        <Icon name={good ? "M5 12.5l4.5 4.5L19 7.5" : "M12 6v7 M12 17.5h.01"} color={color} size={14} width={3.4} />
       </div>
     </div>
   );
@@ -49,6 +50,16 @@ export const NoticeTools = ({ uses }: { uses: { id: string; text: string }[] }) 
     {uses.map((u) => <span key={u.id} style={{ display: "inline-flex", alignItems: "center", gap: 5 }}><Icon name={u.id} size={15} color={SIGNS.ok[1]} />{u.text}</span>)}
   </div>
 );
+
+/** A QR code with the quiet edge that phone cameras need. */
+export function QR({ text, size }: { text: string; size: number }) {
+  const code = qrcode(0, "M");
+  code.addData(text);
+  code.make();
+  const n = code.getModuleCount(), dark: string[] = [];
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (code.isDark(y, x)) dark.push(`M${x + 4} ${y + 4}h1v1h-1z`);
+  return <svg role="img" aria-label="QR code" width={size} height={size} viewBox={`0 0 ${n + 8} ${n + 8}`} shapeRendering="crispEdges" style={{ background: "#fff", borderRadius: 8, alignSelf: "center" }}><path d={dark.join("")} fill="#000" /></svg>;
+}
 export const signColor = (name: SignName) => SIGNS[name][1];
 
 export const Row = ({ line, dim }: { line: Line; dim?: boolean }) => (

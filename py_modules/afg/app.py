@@ -11,6 +11,7 @@ from . import tools
 from .infrastructure import files
 from .infrastructure.github import GitHub
 from .infrastructure.process import Processes
+from .infrastructure.share import Share
 from .known import KnownGames
 from .library import Library
 from .store import Store
@@ -41,4 +42,6 @@ class App:
         self.store = Store(paths.settings)
         self.tools: Dict[str, tools.Tool] = tools.build(paths, self.github, host)
         self.lock = threading.Lock()
+        self.share = Share()
+        self.seen_options: Dict[str, Dict[str, Any]] = {}     # for reports: see operations/report.py
         self.version = files.read_json(paths.plugin / "package.json", {}).get("version", "")

@@ -122,12 +122,14 @@ const shots = process.env.SHOTS;
     /** A notice shows whole: nothing cut off, and its badge in the middle of its box. */
     const neat = async (title) => {
       const box = deck.getByRole("alert").filter({ hasText: title }).last(); await box.waitFor({ timeout: 9000 });
-      const [cut, off] = await box.evaluate((n) => { const m = (e) => { const r = e.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }, pic = n.querySelector(".pic"), a = m(pic), b = m(pic.querySelector("svg"));
-        return [[...n.querySelectorAll(".txt > *")].some((e) => e.scrollWidth > e.clientWidth), Math.hypot(a[0] - b[0], a[1] - b[1])]; });
-      assert.equal(cut, false, title + " is cut off"); assert.ok(off < 1.5, title + " badge is off centre by " + off);
+      const [cut, off, share] = await box.evaluate((n) => { const m = (e) => { const r = e.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }, pic = n.querySelector(".pic"), ring = pic.querySelector("svg").parentElement.getBoundingClientRect(), full = pic.getBoundingClientRect(), a = m(pic), b = m(pic.querySelector("svg"));
+        return [[...n.querySelectorAll(".txt > *")].some((e) => e.scrollWidth > e.clientWidth), Math.hypot(a[0] - b[0], a[1] - b[1]), ring.width / full.width]; });
+      assert.equal(cut, false, title + " is cut off"); assert.ok(off < 1.5, title + " badge is off centre by " + off); assert.ok(share < 0.65, title + " badge fills its box");
     };
     await press("Set it up for me"); await see("Play it once with DLSS on. Then this page says whether it worked"); await shot("51-waiting");
     await played("off"); await press("Games"); await press("RV There Yet?", false); await see("The game turned DLSS off again"); await shot("52-off");
+    await press("Get a report"); await deck.getByRole("img", { name: "QR code" }).waitFor();
+    assert.ok(await deck.getByRole("img", { name: "QR code" }).evaluate((n) => { const q = n.getBoundingClientRect(), b = n.closest(".afg-body").getBoundingClientRect(); return q.top >= b.top - 1 && q.bottom <= b.bottom + 1; }), "the QR code is not all on screen"); await see(/^http:\/\/[\d.]+:\d+\/[0-9a-f]{8}$/); await shot("57-report"); await press("Close the report");
     await press("Keep DLSS on"); await see("Done. Open the game and turn DLSS on. It should stay on."); assert.match(await launch("3949040"), /%command% -ExecCmds="r\.NGX\.DLSS\.Enable 1,/); await shot("56-keep");
     await played("off"); await press("Games"); await press("RV There Yet?", false); await see("The game turned DLSS off again");
     await press("Reset the game's own options"); await see("Done. Open the game and turn it on again."); await see("Put my own options back"); await shot("53-reset");
@@ -142,7 +144,7 @@ const shots = process.env.SHOTS;
     await lab.locator("#played").selectOption("off"); await press("Change game", false); await press("RV There Yet?", false); await see("The game turned DLSS off again"); await shot("57-off-small");
   });
   await step("the plugin updates itself through Decky", async () => {
-    await press("This game"); await see("Any Frame Gen 0.1.7 is out. You have 0.1.6"); await shot("40-update");
+    await press("This game"); await see("Any Frame Gen 0.1.8 is out. You have 0.1.7"); await shot("40-update");
     await deck.getByRole("button", { name: /^Update/ }).click(); await see(/Downloading/); await shot("41-update-download");
     await see("Update Any Frame Gen"); await shot("42-decky-asks"); await deck.getByRole("dialog").getByRole("button", { name: "Update", exact: true }).click();
   });

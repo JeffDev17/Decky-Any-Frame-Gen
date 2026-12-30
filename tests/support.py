@@ -88,6 +88,9 @@ class FakeProcesses:
     def __init__(self):
         self.open, self.programs = set(), set()
 
+    def commands(self, appid):
+        return []
+
     def running_apps(self):
         return self.open
 

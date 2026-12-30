@@ -25,7 +25,7 @@ const games = [
   added("10000000001", "Zelda 64: Recompiled", "recomp", "Recomp", recomp), added("10000000002", "Sonic Unleashed Recompiled", "recomp", "Recomp", recomp),
   added("3000000004", "Hades", "heroic", "Heroic", { blocked: heroic }), added("3000000005", "Celeste", "other", "Added to Steam")];
 const sources = [["steam", "Steam", ""], ["emudeck", "EmuDeck", ""], ["recomp", "RecompLauncher", ""], ["heroic", "Heroic", heroic], ["other", "Other", ""]];
-const self = { version: "0.1.6", latest: "", update: false, url: "https://github.com/JeffDev17/Decky-Any-Frame-Gen/releases", size_mb: 28 };
+const self = { version: "0.1.7", latest: "", update: false, url: "https://github.com/JeffDev17/Decky-Any-Frame-Gen/releases", size_mb: 28 };
 const theirs: Record<string, string> = { "1716740": "Decky Framegen", "2124490": "Decky Framegen", "2050650": "" }, held: Record<string, string> = {};
 const notices = { on: true };
 const others = { hidden: false, plugin: true };
@@ -114,6 +114,7 @@ const calls: Record<string, (...a: any[]) => any> = {
     await wait(300); g.reset = fix === "options"; g.played = "";
     return ok({});
   },
+  async make_report() { await wait(400); return ok({ url: "http://192.168.0.12:8790/3f9a1c22", file: "any-frame-gen-game.txt", folder: "Downloads", minutes: 15 }); },
   set_notices: (on: boolean) => { notices.on = on; return ok({}); },
   watch_game(id: string) {
     const g = find(id), opti = ({ works: "on", off: "dropped" } as Record<string, string>)[g.played] ?? "off";
@@ -153,7 +154,7 @@ function makoCall(name: string, args: any[]) {
 const lab: Record<string, (value: any) => void> = {
   uninstall: () => { others.plugin = false; },
   open: (id) => { open = id; }, offline: (on) => { offline = on; },
-  updates: () => { tools[0].latest = "0.9.5"; tools[2].latest = "3.5.0"; Object.assign(self, { latest: "0.1.7", update: true }); },
+  updates: () => { tools[0].latest = "0.9.5"; tools[2].latest = "3.5.0"; Object.assign(self, { latest: "0.1.8", update: true }); },
   played: (how) => games.forEach((g) => { if (/opti/.test(g.setup.upscaler)) g.played = how; }),
   game_update: () => games.forEach((g) => { if (g.setup.upscaler !== "none") g.status = "damaged"; }),
 };

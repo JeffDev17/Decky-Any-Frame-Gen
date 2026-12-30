@@ -22,6 +22,7 @@ for (const name of ["main.py", "plugin.json", "upstream.json", "LICENSE", "READM
 copy(`${mako}/py_modules/mako_plugin`, "py_modules/mako_plugin");
 for (const name of ["shared_config.py", "shared_flatpak_runtimes.py", "bin"]) copy(`${mako}/${name}`, name);
 for (const name of ["LICENSE.md", "THIRD_PARTY_NOTICES.md", "ASSET_PROVENANCE.md", "third_party_licenses"]) copy(`${mako}/${name}`, `licenses/mako/${name}`);
+copy("licenses/qrcode-generator.txt");
 const theirs = JSON.parse(readFileSync(`${mako}/package.json`, "utf8"));
 // Named "bundled_renderer" in ours: Decky would download a "remote_binary" again, MAKO reads both.
 const renderer = theirs.bundled_renderer ?? (theirs.remote_binary?.length === 1 ? theirs.remote_binary[0] : null);

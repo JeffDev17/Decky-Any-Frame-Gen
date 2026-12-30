@@ -145,6 +145,14 @@ export const fix = (g: GameDetail) => working("Changing", "", async () => {
   }
 });
 
+/** The report, or why there is none. */
+export async function getReport(appid: string): Promise<backend.Report | string> {
+  try {
+    const answer = await backend.makeReport(appid, await readLaunchOptions(appid));
+    return answer.ok ? answer.data : answer.message;
+  } catch (e) { return words(e); }
+}
+
 /** Another plugin's files leave, the originals return and our setup goes in. If any step fails, all of it is undone. */
 async function takeOverOne(appid: string): Promise<Notice> {
   const before = await readLaunchOptions(appid);

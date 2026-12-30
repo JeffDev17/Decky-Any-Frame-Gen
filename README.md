@@ -68,6 +68,7 @@ MAKO needs Vulkan, so choose it in the emulator's or game's graphics settings. T
 2. **The files.** It finds the real program, the engine, the upscalers that come with the game and which system files the program loads.
 3. **OptiPatcher.** For games it has a fix for, it is downloaded and added by itself.
 4. **After playing.** OptiScaler's log and MAKO's live status say whether they ran. If OptiScaler never loaded, the plugin offers to load it another way. If the game turned its upscaler off, it can start an Unreal Engine game with DLSS held on. If that is not enough, it can reset the game's own options and keeps a copy.
+5. **Reports.** When a game misbehaves, **Get a report** puts its logs and options in one file. It is saved in Downloads and offered on your own network for 15 minutes, through a QR code. Nothing is sent anywhere.
 
 This was tested on a pretend Deck. OptiScaler's log is read as version 0.9.4 writes it.
 

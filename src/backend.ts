@@ -51,6 +51,9 @@ export const listGames = callable<[], Result<{ games: GameRow[]; running: string
 export const showGame = callable<[string, string | null], Result<GameDetail>>("show_game");
 export const applySetup = callable<[string, string, string, string], Result<{ launch_options?: string; hint?: string }>>("apply_setup");
 export const fixGame = callable<[string, string, string], Result<{ launch_options?: string }>>("fix_game");
+/** Everything that tells why a game misbehaves, in one file. `url` is empty without a network. */
+export interface Report { url: string; file: string; folder: string; minutes: number }
+export const makeReport = callable<[string, string], Result<Report>>("make_report");
 /** What a starting game should use, and what is really running in it. */
 export interface Watch { name?: string; setup: Setup; status: GameStatus; tools: { id: string; name: string; state: "on" | "ready" | "dropped" | "off"; text: string }[] }
 export const watchGame = callable<[string, number], Result<Watch>>("watch_game");

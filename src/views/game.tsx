@@ -1,9 +1,10 @@
 import { Focusable } from "@decky/ui";
-import type { GameDetail, GameRow, Kind, Source } from "../backend";
+import { useEffect, useRef, useState } from "react";
+import type { GameDetail, GameRow, Kind, Report, Source } from "../backend";
 import { bestSetup, checkLine, foundText, knownLine, kindsOf, shelves, applyButton, managedBy, managedText, choiceName, iconOf, option, optionLine, rowLine, sameSetup, setupName, step, steps } from "../model";
-import { apply, applyBest, change, choose, draft, draftOf, fix, game, restore, set, useApp } from "../state";
+import { apply, applyBest, change, choose, draft, draftOf, fix, game, getReport, restore, set, useApp } from "../state";
 import { OtherHere } from "./others";
-import { Art, Button, Icon, Note, Progress, Row, Sign, signColor } from "../ui/parts";
+import { Art, Button, Icon, Note, Progress, QR, Row, Sign, signColor } from "../ui/parts";
 
 const KINDS: [Kind, string, string][] = [
   ["upscaler", "Upscaler", "Makes the game lighter to run"], ["framegen", "Frame generation", "Adds in-between frames"]];
@@ -25,7 +26,32 @@ function Checkup({ g }: { g: GameDetail }) {
       {g.check.fix && s.open !== g.appid && <>
         <span className="afg-dim">{g.check.about}</span>
         <Button onClick={() => void fix(g)}>{g.check.label}</Button></>}
+      {g.check.state !== "waiting" && <ReportCard key={g.appid} g={g} />}
     </>
+  );
+}
+
+/** The logs and options of this game in one file, picked up by a phone or computer. */
+function ReportCard({ g }: { g: GameDetail }) {
+  const [found, setFound] = useState<Report | string>(""), [busy, setBusy] = useState(false), card = useRef<HTMLDivElement>(null);
+  useEffect(() => { card.current?.scrollIntoView({ block: "start" }); }, [found]);   // the code has to be on screen to be scanned
+  const get = async () => { setBusy(true); setFound(await getReport(g.appid)); setBusy(false); };
+  if (typeof found === "string") return (
+    <>
+      {found && <Note notice={{ good: false, text: found }} />}
+      <Button disabled={busy} onClick={() => void get()}>{busy ? "Collecting" : "Get a report"}</Button>
+    </>
+  );
+  return (
+    <div className="afg-col" ref={card}>
+      {found.url ? <>
+        <QR text={found.url} size={150} />
+        <span>Scan it with your phone, or open this on a computer on the same Wi-Fi:</span>
+        <b style={{ overflowWrap: "anywhere" }}>{found.url}</b>
+        <span className="afg-dim">{`It holds this game's logs, options and launch options. The address stops after ${found.minutes} minutes.`}</span></>
+        : <span>{`No network. The report is in the Deck's ${found.folder} folder: ${found.file}`}</span>}
+      <Button onClick={() => setFound("")}>Close the report</Button>
+    </div>
   );
 }
 
