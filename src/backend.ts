@@ -42,7 +42,7 @@ export const hideOthers = callable<[], Result<object>>("hide_others");
 export const takeOver = callable<[string, string], Result<{ launch_options: string; setup: Setup; verify: boolean }>>("take_over");
 export const giveBack = callable<[string], Result<object>>("give_back");
 export const settle = callable<[string], Result<object>>("settle");
-export const listTools = callable<[], Result<{ tools: Tool[]; plugin: PluginInfo; notices: boolean; menu_button: string; checked_at: number; check_error: string }>>("list_tools");
+export const listTools = callable<[], Result<{ tools: Tool[]; plugin: PluginInfo; notices: boolean; menu_button: string; back_buttons: boolean; checked_at: number; check_error: string }>>("list_tools");
 export const checkUpdates = callable<[boolean], Result<{ checked: boolean }>>("check_updates");
 export const fetchUpdate = callable<[], Result<{ file: string; name: string; version: string; sha256: string }>>("fetch_update");
 export const installTool = callable<[string], Result<{ version: string; updated: string[]; waiting: string[]; failed: string[] }>>("install_tool");
@@ -55,6 +55,7 @@ export const fixGame = callable<[string, string, string], Result<{ launch_option
 export interface Watch { name?: string; setup: Setup; status: GameStatus; tools: { id: string; name: string; state: "on" | "ready" | "dropped" | "off"; text: string }[] }
 export const watchGame = callable<[string, number], Result<Watch>>("watch_game");
 export const setMenuButton = callable<[string], Result<object>>("set_menu_button");
+export const watchMenuButton = callable<[boolean], Result<{ works: boolean }>>("watch_menu_button");
 export const setNotices = callable<[boolean], Result<object>>("set_notices");
 export const restoreGame = callable<[string, string], Result<{ launch_options?: string; left: string[] }>>("restore_game");
 export const setSetting = callable<[string, string, string, string], Result<{ apply: boolean }>>("set_setting");

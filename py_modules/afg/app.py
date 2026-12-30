@@ -9,6 +9,7 @@ from typing import Any, Callable, Dict
 
 from . import tools
 from .infrastructure import files
+from .infrastructure.buttons import BackButtons
 from .infrastructure.github import GitHub
 from .infrastructure.process import Processes
 from .known import KnownGames
@@ -38,6 +39,7 @@ class App:
         self.library = Library(paths.home)
         self.known = KnownGames()
         self.processes = processes or Processes()
+        self.buttons = BackButtons()
         self.store = Store(paths.settings)
         self.tools: Dict[str, tools.Tool] = tools.build(paths, self.github, host)
         self.lock = threading.Lock()

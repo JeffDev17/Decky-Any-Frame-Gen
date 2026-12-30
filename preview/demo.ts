@@ -42,7 +42,7 @@ const controls = [
   control("keep", "Upscaler", "Keep DLSS on", "For when this game turns DLSS off after you change its graphics options.", [["", "Off"], ["on", "On"]]),
   control("sharp", "Picture", "Sharpness", "Replaces the game's own sharpening.", [["auto", "Game's own"], ["true", "Custom"]]),
   control("sharpness", "Picture", "Sharpness level", "Used when Sharpness is Custom.", [["0.0", "None"], ["auto", "Low"], ["0.5", "Medium"], ["0.8", "High"]], "auto"),
-  control("fps", "Picture", "FPS overlay", "OptiScaler's own counter, to check that it is running.", onOff),
+  control("fps", "Picture", "FPS overlay", "OptiScaler's own counter, in the top left corner. In an open game it changes at once.", onOff),
   control("proxy", "Loading", "Load as", "Automatic picks what this game loads. Change it only if you know which one it needs.", [["", "Automatic"], ["dxgi", "dxgi"], ["winmm", "winmm"], ["version", "version"]]),
   control("log", "Loading", "Log file", "Lets this plugin tell whether it worked after you play.", onOff, "true")];
 
@@ -88,7 +88,7 @@ function support(g: (typeof games)[0], tool: string, inside: boolean) {
 }
 const calls: Record<string, (...a: any[]) => any> = {
   list_tools: () => ok({ tools: tools.map((t) => ({ ...t, update: t.installed && t.version !== t.latest, games: games.filter((g) => used(g.setup).includes(t.id)).map(({ appid, name, keep }) => ({ appid, name, keep })) })),
-    plugin: self, notices: notices.on, menu_button: menu.button, checked_at: checked, check_error: "" }),
+    plugin: self, notices: notices.on, menu_button: menu.button, back_buttons: true, checked_at: checked, check_error: "" }),
   list_games: () => ok({ games: games.map((g) => ({ appid: g.appid, name: g.name, source: g.source, detail: g.detail, steam: g.steam, keep: g.keep, setup: g.setup, status: status(g) })), running: open ? [open] : [],
     sources: sources.map(([id, name, text]) => ({ id, name, text, games: games.filter((g) => g.source === id).length })) }),
   async check_updates(force: boolean) { if (force) await wait(500); if (offline) return no("offline", "Could not reach GitHub. Check the internet connection."); checked = Date.now() / 1000; return ok({ checked: true }); },
@@ -116,6 +116,7 @@ const calls: Record<string, (...a: any[]) => any> = {
     await wait(300); g.reset = fix === "options"; g.played = "";
     return ok({});
   },
+  watch_menu_button: (_on: boolean) => ok({ works: true }),
   set_menu_button: (button: string) => { menu.button = button; return ok({}); },
   set_notices: (on: boolean) => { notices.on = on; return ok({}); },
   watch_game(id: string) {

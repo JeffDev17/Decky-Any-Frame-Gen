@@ -13,7 +13,7 @@ export const state = {
   loaded: false, tools: [] as Tool[], plugin: null as PluginInfo | null, checkedAt: 0, checkError: "", checking: false,
   games: [] as GameRow[], open: "", chosen: "", details: {} as Record<string, GameDetail>,
   drafts: {} as Record<string, Setup>, notices: {} as Record<string, Notice>, busy: null as Busy | null,
-  tab: "game", error: "", others: null as Others | null, looking: false, sources: [] as Source[], shelf: "", notices_on: true, menu_button: "",
+  tab: "game", error: "", others: null as Others | null, looking: false, sources: [] as Source[], shelf: "", notices_on: true, menu_button: "", back_buttons: false,
 };
 const watchers = new Set<() => void>();
 export function set(change: Partial<typeof state>) { Object.assign(state, change); watchers.forEach((w) => w()); }
@@ -51,7 +51,7 @@ export async function refresh() {
     if (!tools.ok || !games.ok) return set({ error: tools.message || games.message, loaded: true });
     const open = games.data.running.find((a) => games.data.games.some((g) => g.appid === a)) ?? "";
     const known = games.data.games.some((g) => g.appid === state.chosen);
-    set({ tools: tools.data.tools, plugin: tools.data.plugin, checkedAt: tools.data.checked_at, checkError: tools.data.check_error, notices_on: tools.data.notices, menu_button: tools.data.menu_button,
+    set({ tools: tools.data.tools, plugin: tools.data.plugin, checkedAt: tools.data.checked_at, checkError: tools.data.check_error, notices_on: tools.data.notices, menu_button: tools.data.menu_button, back_buttons: tools.data.back_buttons,
       games: games.data.games, sources: games.data.sources });
     set({ open: runningGame() || open, error: "", loaded: true, chosen: known ? state.chosen : "" });
     if (!state.chosen) {
@@ -241,10 +241,13 @@ export async function check(force: boolean) {
 }
 
 export async function change(g: GameDetail, tool: string, key: string, value: string) {
+  const was = g.settings[tool]?.find((x) => x.key === key)?.value;
   const answer = await backend.setSetting(g.appid, tool, key, value);
   hush(g.appid);
   if (!answer.ok) say(g.appid, false, answer.message);
   await look(g.appid);
+  // OptiScaler reads its file only as the game starts. In an open game its own key shows or hides the counter.
+  if (answer.ok && key === "fps" && was !== value && state.open === g.appid && toolsOf(g.setup).includes(tool)) await steam.pressKey(steam.KEYS.fps, true).catch(() => false);
   // A switch does what it says at once. With the game open, or other choices waiting, the screen says what is left to do.
   if (answer.ok && answer.data.apply && key === "keep" && state.open !== g.appid && sameSetup(draftOf(g), g.setup)) await apply(g);
 }
@@ -254,14 +257,26 @@ export const setNotices = async (on: boolean) => { set({ notices_on: on }); awai
 /** OptiScaler's own menu, inside the open game. */
 export async function openMenu(g: GameDetail) {
   hush(g.appid);
-  if (!await steam.pressInsert(true).catch(() => false)) say(g.appid, false, "Steam did not take the key. The steps are under OptiScaler > Menu.");
+  if (!await steam.pressKey(steam.KEYS.menu, true).catch(() => false)) say(g.appid, false, "Steam did not take the key. The steps are under OptiScaler > Menu.");
 }
-export const setMenuButton = async (button: string) => { set({ menu_button: button }); await backend.setMenuButton(button); };
-/** Only while a game with OptiScaler is open, so the button does nothing extra anywhere else. */
-const watchMenuButton = () => steam.watchBackButton(() => state.menu_button, () => {
-  const open = state.games.find((g) => g.appid === runningGame());
-  if (open && toolsOf(open.setup).includes("optiscaler")) void steam.pressInsert(false).catch(() => undefined);
-});
+export const setMenuButton = async (button: string) => { set({ menu_button: button }); await backend.setMenuButton(button); listenedTo = ""; await listen(); };
+
+/** The back button is only read while a game with OptiScaler is open, so it does nothing extra anywhere else. */
+let listenedTo = "";
+const wantsButton = () => { const id = runningGame(), g = state.games.find((x) => x.appid === id); return !!g && toolsOf(g.setup).includes("optiscaler"); };
+async function listen() {
+  const now = state.menu_button && wantsButton() ? state.menu_button : "off";
+  if (now === listenedTo) return;
+  listenedTo = now;
+  const answer = await backend.watchMenuButton(now !== "off").catch(() => null);
+  if (!answer?.ok || !answer.data.works) listenedTo = "";         // tried again on the next round
+}
+function watchMenuButton(): () => void {
+  const press = () => { if (wantsButton()) void steam.pressKey(steam.KEYS.menu, false).catch(() => undefined); };
+  addEventListener("back_button", press);
+  const timer = setInterval(() => void listen(), 2000);
+  return () => { clearInterval(timer); removeEventListener("back_button", press); void backend.watchMenuButton(false); };
+}
 
 /** Says on the Deck's screen what a starting game uses and whether it really runs. A game that was already open when the plugin loaded is left alone. */
 function watchLaunches(show: (news: News, appid: string) => void): () => void {

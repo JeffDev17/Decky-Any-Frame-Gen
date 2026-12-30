@@ -48,7 +48,7 @@ class OptiScaler(DownloadedTool):
         Setting("sharpness", "Sharpness level", "Used when Sharpness is Custom.",
                 [("0.0", "None"), ("auto", "Low"), ("0.5", "Medium"), ("0.8", "High")], "auto",
                 ("Sharpness", "Sharpness"), "Picture"),
-        Setting("fps", "FPS overlay", "OptiScaler's own counter, to check that it is running.",
+        Setting("fps", "FPS overlay", "OptiScaler's own counter, in the top left corner. In an open game it changes at once.",
                 ON_OFF, "auto", ("Menu", "ShowFps"), "Picture"),
         Setting("proxy", "Load as", "Automatic picks what this game loads. Change it only if you know which one it needs.",
                 [("", "Automatic")] + [(p, p) for p in PROXIES], "", None, "Loading"),

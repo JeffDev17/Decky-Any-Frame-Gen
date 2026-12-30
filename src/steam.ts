@@ -50,18 +50,15 @@ export async function askDeckyToUpdate(file: string, name: string, version: stri
   return true;
 }
 
-interface Pad { ulButtons: number; ulUpperButtons: number }
-interface Input {
-  ControllerKeyboardSetKeyState(key: number, down: boolean): void;
-  RegisterForControllerStateChanges(fn: (pads: Pad[]) => void): { unregister(): void };
-}
+interface Input { ControllerKeyboardSetKeyState(key: number, down: boolean): void }
 const input = (): Partial<Input> => (window as unknown as { SteamClient?: { Input?: Partial<Input> } }).SteamClient?.Input ?? {};
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
-const INSERT = 73;                              // as Steam's own on-screen keyboard counts keys
+/** OptiScaler's keys, as Steam's own on-screen keyboard counts them. */
+export const KEYS = { menu: 73 /* Insert */, fps: 75 /* Page Up */ };
 let pressing = false;
 
-/** Presses Insert in the open game, which opens or closes OptiScaler's menu. `leave` first goes from our screens back to the game. */
-export async function pressInsert(leave: boolean): Promise<boolean> {
+/** Presses a key in the open game. `leave` first goes from our screens back to the game. */
+export async function pressKey(key: number, leave: boolean): Promise<boolean> {
   const steam = input();
   if (pressing || !steam.ControllerKeyboardSetKeyState) return pressing;
   pressing = true;
@@ -71,26 +68,10 @@ export async function pressInsert(leave: boolean): Promise<boolean> {
       Navigation.CloseSideMenus();
       await wait(700);
     }
-    steam.ControllerKeyboardSetKeyState(INSERT, true);
-    try { await wait(150); } finally { steam.ControllerKeyboardSetKeyState(INSERT, false); }     // looked at once per frame
+    steam.ControllerKeyboardSetKeyState(key, true);
+    try { await wait(150); } finally { steam.ControllerKeyboardSetKeyState(key, false); }     // looked at once per frame
     return true;
   } finally { pressing = false; }
-}
-
-/** Where Steam reports each back button: in the lower or the upper half, and which bit. */
-const BACK: Record<string, [keyof Pad, number]> = { L4: ["ulUpperButtons", 9], R4: ["ulUpperButtons", 10], L5: ["ulButtons", 15], R5: ["ulButtons", 16] };
-export const BACK_BUTTONS = Object.keys(BACK);
-
-/** Calls `fn` each time the button `wanted` names goes down, also inside a game. The controller's layout stays as it is. */
-export function watchBackButton(wanted: () => string, fn: () => void): () => void {
-  let held = false;
-  const watch = input().RegisterForControllerStateChanges?.((pads) => {
-    const [half, bit] = BACK[wanted()] ?? [];
-    const down = !!half && pads.some((p) => (p[half] >>> bit!) & 1);
-    if (down && !held) fn();
-    held = down;
-  });
-  return () => watch?.unregister();
 }
 
 export function picture(appid: string): string {

@@ -135,6 +135,7 @@ def serve(port, real):
     for tool in app.tools.values():
         tool.github = hub
     app.processes = deck.processes
+    app.buttons = types.SimpleNamespace(device=lambda: "pretend", watch=lambda button, pressed: True)
     app.paths.plugin = deck.home / "homebrew/plugins/any-frame-gen"
     framegen = app.paths.plugins / "Decky-Framegen/plugin.json"
     framegen.parent.mkdir(parents=True)

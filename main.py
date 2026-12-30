@@ -78,6 +78,9 @@ class Plugin:
     async def set_menu_button(self, button):
         return await self._run(tools.SetMenuButton, button)
 
+    async def watch_menu_button(self, on):
+        return await self._run(tools.WatchMenuButton, on)
+
     async def restore_game(self, appid, options):
         return await self._run(games.RestoreGame, appid, options)
 
@@ -110,6 +113,7 @@ class Plugin:
             decky.logger.exception("MAKO could not start")
 
     async def _unload(self):
+        self.app.buttons.watch("", lambda: None)
         await self.mako.stop()
 
     async def _uninstall(self):

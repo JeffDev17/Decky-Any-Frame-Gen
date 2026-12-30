@@ -8,6 +8,7 @@ import zipfile
 from pathlib import Path
 from typing import Any, Dict
 
+from ..infrastructure.buttons import BITS
 from ..infrastructure import files
 from ..infrastructure.github import Release, precedence
 from ..result import AfgError, Result
@@ -35,7 +36,8 @@ class ListTools(Operation):
             tools=[self._show(t) for t in self.app.tools.values()],
             plugin={"version": self.app.version, "latest": latest, "url": found.get("notes_url") or PLUGIN_PAGE,
                     "size_mb": found.get("size", 0) // 1000000, "update": newer_plugin(latest, self.app.version)},
-            notices=self.app.store.notices(), menu_button=self.app.store.option("menu_button", ""), checked_at=checked.get("at", 0), check_error=checked.get("error", ""))
+            notices=self.app.store.notices(), menu_button=self.app.store.option("menu_button", ""),
+            back_buttons=bool(self.app.buttons.device()), checked_at=checked.get("at", 0), check_error=checked.get("error", ""))
 
     def _show(self, tool: Tool) -> Dict[str, Any]:
         try:
@@ -63,10 +65,18 @@ class SetMenuButton(Operation):
     changes_things = True
 
     def perform(self, button: str) -> Result:
-        if button not in ("", "L4", "R4", "L5", "R5"):
+        if button and button not in BITS:
             raise AfgError("bad_choice", "Unknown button.")
         self.app.store.set_option("menu_button", button)
         return Result.success()
+
+
+class WatchMenuButton(Operation):
+    """While a game with OptiScaler is open: says "back_button" each time the chosen button is pressed."""
+
+    def perform(self, on: bool) -> Result:
+        button = self.app.store.option("menu_button", "") if on else ""
+        return Result.success(works=self.app.buttons.watch(button, lambda: self.app.emit("back_button")))
 
 
 class CheckUpdates(Operation):
