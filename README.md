@@ -71,6 +71,7 @@ HelixSR runs inside OptiScaler or on its own, never both in one game. The plugin
 
 ### Good to know
 
+- Already using another plugin? Games it set up stay as they are. If OptiScaler or HelixSR is already in a game, both are blocked there until you remove it where it was added. MAKO's files and profiles are shared with the separate MAKO plugin, and a newer MAKO is not replaced.
 - Games with anti-cheat are blocked for OptiScaler and HelixSR, because changed files can get an account banned.
 - Only games installed through Steam are listed.
 - HelixSR's DLSS mode is not included. It has to be built on the Deck with NVIDIA's files.

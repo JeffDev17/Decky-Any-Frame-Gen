@@ -59,6 +59,7 @@ class GameContext:
     tools: List[str] = field(default_factory=list)      # every tool of the setup being looked at
     prefs: Dict[str, str] = field(default_factory=dict)
     ours: List[str] = field(default_factory=list)       # files we already placed
+    others: List[str] = field(default_factory=list)     # other plugins' tools in the launch options
 
     @property
     def exe_dir(self) -> str:
@@ -193,6 +194,16 @@ class DownloadedTool(Tool):
 
     def remove(self) -> None:
         shutil.rmtree(self.files_dir, ignore_errors=False) if self.files_dir.exists() else None
+
+
+def added_elsewhere(ctx: GameContext, *names: str) -> Optional[Support]:
+    """A tool that another plugin, or the person, already put in this game: two copies would fight."""
+    if "Decky Framegen" in ctx.others and "OptiScaler" in names:
+        return Support(NO, "Decky Framegen starts its own OptiScaler here. Remove it there first")
+    for name in names:
+        if name in ctx.contents.foreign:
+            return Support(NO, "%s was already added by something else. Remove it there first" % name)
+    return None
 
 
 def anticheat_or_native(ctx: GameContext) -> Optional[Support]:

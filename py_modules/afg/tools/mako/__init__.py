@@ -12,7 +12,7 @@ from typing import Any, Dict, Optional
 from ...infrastructure import files
 from ...infrastructure.github import GitHub, is_newer
 from ...result import AfgError
-from ..base import FRAMEGEN, GameContext, Plan, Report, Status, Support, Tool
+from ..base import FRAMEGEN, MAYBE, GameContext, Plan, Report, Status, Support, Tool
 from .host import MakoHost
 
 WRAPPER = "~/.local/bin/mako-run"
@@ -48,15 +48,20 @@ class Mako(Tool):
         installed = bool(seen.get("installed"))
         latest = files.read_json(self.root / "latest.json", {}).get("version", "")
         expected = seen.get("expected_engine_version") or ""
+        version = seen.get("installed_engine_version") or ""
+        newer = bool(installed and version and expected and is_newer(version, expected))
         notice = ""
         if not seen.get("host_architecture_supported", True):
             notice = seen.get("error") or "MAKO does not support this device"
         elif self._standalone():
-            notice = "The separate MAKO plugin is also installed. Remove one of the two in Decky"
+            notice = "The separate MAKO plugin is also installed and shares MAKO's files. Remove one of the two in Decky"
+        elif newer:
+            notice = "MAKO %s is already installed and stays. Updating in MAKO's own panel would bring back %s" \
+                     % (version, expected)
         elif latest and expected and is_newer(latest, expected):
             notice = "MAKO %s is out. It comes with the next Any Frame Gen update" % latest
-        return Status(installed, seen.get("installed_engine_version") or "",
-                      bool(installed and seen.get("engine_update_required")), expected, notice)
+        return Status(installed, version, bool(installed and not newer and seen.get("engine_update_required")),
+                      expected, notice)
 
     def _standalone(self) -> bool:
         for manifest in self.plugins_dir.glob("*/plugin.json"):
@@ -83,6 +88,10 @@ class Mako(Tool):
         self._do("uninstall_mako")
 
     def supports(self, ctx: GameContext) -> Support:
+        if "Decky Framegen" in ctx.others:
+            return Support(MAYBE, "Decky Framegen also starts here. Use frame generation in only one of them")
+        if "LSFG-VK" in ctx.others:                 # MAKO's launcher disables its layer
+            return Support(MAYBE, "LSFG-VK is also set up here. MAKO turns it off in this game")
         return Support()
 
     def contribute(self, plan: Plan, ctx: GameContext) -> None:

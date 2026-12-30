@@ -8,7 +8,8 @@ import re
 from typing import Optional
 
 from ...result import AfgError
-from ..base import (NO, DownloadedTool, FileChange, GameContext, Plan, Support, anticheat_or_native)
+from ..base import (NO, DownloadedTool, FileChange, GameContext, Plan, Support, added_elsewhere,
+                    anticheat_or_native)
 
 DLL = "amd_fidelityfx_upscaler_dx12.dll"
 AMD = "amd_fidelityfx_upscaler_dx12.amd.dll"     # HelixSR falls back to AMD's own file under this name
@@ -30,7 +31,7 @@ class HelixSR(DownloadedTool):
         return found.group(1).split("/")[-1] if found else None
 
     def supports(self, ctx: GameContext) -> Support:
-        blocked = anticheat_or_native(ctx)
+        blocked = anticheat_or_native(ctx) or added_elsewhere(ctx, "OptiScaler", "HelixSR")
         if blocked:
             return blocked
         if "optiscaler" not in ctx.tools and not ctx.contents.fsr_files:

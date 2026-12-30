@@ -34,6 +34,17 @@ class Added:
         return cls(list(data.get("dlls", [])), data.get("wrapper", ""), bool(data.get("command")))
 
 
+# Launchers other plugins put before %command%: decky-lsfg-vk's (~/.lsfg, older ~/lsfg) and Decky Framegen's.
+_LAUNCHERS = ((re.compile(r"(?<!\S)\S*/\.?lsfg(?!\S)"), "LSFG-VK"),
+              (re.compile(r"(?<!\S)\S*/fgmod(?!\S)"), "Decky Framegen"))
+
+
+def other_tools(options: str) -> List[str]:
+    """Frame generation tools of other plugins that these launch options start."""
+    head = options.split(COMMAND, 1)[0] if COMMAND in options else ""
+    return [name for pattern, name in _LAUNCHERS if pattern.search(head)]
+
+
 def _overridden(value: str) -> List[str]:
     names: List[str] = []
     for part in value.split(";"):

@@ -4,7 +4,7 @@ from __future__ import annotations
 from typing import Optional
 
 from ..base import (MAYBE, NO, DownloadedTool, FileChange, GameContext, Plan, Setting, Support,
-                    anticheat_or_native)
+                    added_elsewhere, anticheat_or_native)
 
 ON_OFF = [("auto", "Off"), ("true", "On")]
 PROXIES = ("dxgi", "winmm", "version", "dbghelp", "wininet", "winhttp")
@@ -45,11 +45,9 @@ class OptiScaler(DownloadedTool):
         return None if name.lower().endswith((".sh", ".bat")) else name
 
     def supports(self, ctx: GameContext) -> Support:
-        blocked = anticheat_or_native(ctx)
+        blocked = anticheat_or_native(ctx) or added_elsewhere(ctx, "OptiScaler")
         if blocked:
             return blocked
-        if ctx.has_foreign(INI):
-            return Support(NO, "OptiScaler was already added by something else. Remove it there first")
         if not self._proxy(ctx):
             return Support(NO, "Every file name OptiScaler can load as is taken")
         if not ctx.contents.features:

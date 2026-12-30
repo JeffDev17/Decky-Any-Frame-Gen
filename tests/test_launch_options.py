@@ -1,7 +1,7 @@
 import unittest
 
 import support  # noqa: F401
-from afg.infrastructure.launch_options import Needs, add, remove
+from afg.infrastructure.launch_options import Needs, add, other_tools, remove
 
 MAKO = "~/.local/bin/mako-run"
 
@@ -34,6 +34,14 @@ class LaunchOptions(unittest.TestCase):
     def test_edits_made_after_us_are_kept(self):
         options, added = add("", Needs(["dxgi"], MAKO))
         self.assertEqual("mangohud %command% -dx12", remove("mangohud " + options + " -dx12", added))
+
+    def test_other_plugins_launchers(self):
+        for options, names in (("~/.lsfg %command%", ["LSFG-VK"]), ("/home/deck/lsfg %command%", ["LSFG-VK"]),
+                               ("A=1 ~/fgmod/fgmod %command%", ["Decky Framegen"]),
+                               ("~/fgmod/fgmod-uninstaller.sh %command%", []), ("%command% ~/.lsfg", []),
+                               (MAKO + " %command%", []), ("-lsfg", []), ("", [])):
+            with self.subTest(options=options):
+                self.assertEqual(names, other_tools(options))
 
 
 if __name__ == "__main__":

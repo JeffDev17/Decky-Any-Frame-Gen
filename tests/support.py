@@ -53,12 +53,13 @@ class FakeHost:
 
     def __init__(self):
         self.installed, self.calls = False, []
+        self.engine, self.old = "5.9.0", False
 
     def call(self, method, *args, timeout=0):
         self.calls.append(method)
         if method == "check_mako_installed":
-            return {"installed": self.installed, "installed_engine_version": "5.9.0" if self.installed else None,
-                    "expected_engine_version": "5.9.0", "engine_update_required": False,
+            return {"installed": self.installed, "installed_engine_version": self.engine if self.installed else None,
+                    "expected_engine_version": "5.9.0", "engine_update_required": self.old,
                     "host_architecture_supported": True}
         self.installed = method == "install_mako"
         return {"success": True}

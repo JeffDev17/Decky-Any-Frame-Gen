@@ -141,6 +141,45 @@ class Operations(DeckCase):
         self.assertIn('"winmm=n,b"', self.ok(self.apply("60", "optiscaler"))["launch_options"])
         self.assertEqual("reshade", (folder / "DXGI.dll").read_text())
 
+    def test_games_set_up_by_another_plugin(self):
+        def levels(options=""):
+            shown = self.ok(games.ShowGame(self.app)("10", options))["options"]
+            return {o["id"]: o["level"] for kind in ("upscaler", "framegen") for o in shown[kind]}
+
+        folder = self.cp / "bin/x64"
+        free = {"none": "ok", "optiscaler": "ok", BOTH: "ok", "helixsr": "ok", "mako": "ok"}
+        self.assertEqual(free, levels())
+        self.assertEqual(dict(free, mako="maybe"), levels("~/.lsfg %command%"))
+        self.assertEqual({"none": "ok", "optiscaler": "no", BOTH: "no", "helixsr": "no", "mako": "maybe"},
+                         levels("~/fgmod/fgmod %command%"))
+        self.assertFalse(self.apply("10", "helixsr", "none", "~/fgmod/fgmod %command%").ok)
+
+        (folder / "amd_fidelityfx_upscaler_dx12.amd.dll").write_text("game amd")
+        self.assertEqual(dict(free, helixsr="no", **{BOTH: "no"}), levels())
+        (folder / "amd_fidelityfx_upscaler_dx12.amd.dll").unlink()
+        (folder / "OptiScaler.ini").write_text("theirs")
+        self.assertEqual(dict(free, optiscaler="no", helixsr="no", **{BOTH: "no"}), levels())
+        before = self.snapshot(self.cp)
+        for choice in ("optiscaler", BOTH, "helixsr"):
+            self.assertEqual("not_supported", self.apply("10", choice).code)
+        self.assertEqual(before, self.snapshot(self.cp))
+
+    def test_our_own_files_do_not_count_as_another_plugin(self):
+        for choice in ("helixsr", BOTH, "helixsr", "optiscaler", BOTH):
+            self.ok(self.apply("10", choice))
+            self.assertNotIn("no", [o["level"] for o in self.show("10")["options"]["upscaler"]])
+
+    def test_newer_mako_from_its_own_plugin_is_kept(self):
+        def mako():
+            self.app.tools["mako"]._seen = None
+            return next(t for t in self.ok(tools.ListTools(self.app)())["tools"] if t["id"] == "mako")
+
+        self.host.installed = self.host.old = True
+        for engine, update in (("5.8.0", True), ("5.9.0", True), ("5.10.0", False)):
+            self.host.engine = engine
+            self.assertEqual((engine, update), (mako()["version"], mako()["update"]))
+        self.assertIn("5.10.0 is already installed", mako()["notice"])
+
     def test_settings(self):
         def value(key):
             return next(s["value"] for s in self.show("10")["settings"]["optiscaler"] if s["key"] == key)

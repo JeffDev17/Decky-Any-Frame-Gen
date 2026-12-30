@@ -31,9 +31,11 @@ class GameOperation(Operation):
         added = [e["path"] for e in entries if not e["original"]]
         return steam.inspect(game.folder, added), [e["path"] for e in entries]
 
-    def context(self, game: Game, contents: Contents, ours: List[str], choice: str) -> GameContext:
+    def context(self, game: Game, contents: Contents, ours: List[str], choice: str,
+                options: str = "") -> GameContext:
         prefs = self.app.store.prefs(game.appid)["values"]
-        return GameContext(game, contents, tools.ids(choice), prefs, ours)
+        return GameContext(game, contents, tools.ids(choice), prefs, ours,
+                           launch_options.other_tools(options))
 
     def support(self, ctx: GameContext) -> Support:
         """The weakest answer among the tools of a choice."""
@@ -85,7 +87,7 @@ class ShowGame(GameOperation):
         offered = {}
         for kind in (UPSCALER, FRAMEGEN):
             offered[kind] = [dict(id=choice, tools=tools.ids(choice),
-                                  **self.support(self.context(game, contents, ours, choice)).to_dict())
+                                  **self.support(self.context(game, contents, ours, choice, options or "")).to_dict())
                              for choice in tools.choices(self.app.tools, kind)]
         versions = {t.id: t.status().version for t in self.app.tools.values()}
         chosen = dict(prefs["ini"], **(changes.tuned(record) if record else {}))
@@ -128,7 +130,7 @@ class ApplySetup(GameOperation):
             if choice not in tools.choices(self.app.tools, kind):
                 raise AfgError("bad_choice", "Unknown option: %s" % choice)
         used = tools.ids(upscaler) + tools.ids(framegen)
-        ctx = self.context(game, contents, ours, "+".join(used))
+        ctx = self.context(game, contents, ours, "+".join(used), options)
         answer = self.support(ctx)
         if answer.level == NO:
             raise AfgError("not_supported", answer.reason)
