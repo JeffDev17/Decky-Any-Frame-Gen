@@ -38,9 +38,8 @@ const tools = [
 const control = (key: string, group: string, label: string, help: string, options: string[][], value = options[0][0]) => ({ key, group, label, help, value, options: options.map(([v, name]) => ({ value: v, name })) });
 const onOff = [["auto", "Off"], ["true", "On"]];
 const controls = [
-  control("output", "Upscaler", "Output", "What draws the final picture.", [["auto", "XeSS"], ["fsr31", "FSR 3.1 / 4"], ["fsr22", "FSR 2.2"]]),
+  control("output", "Upscaler", "Output", "What draws the final picture. FSR 3.1 runs lighter on the Deck, FSR 4 looks better.", [["auto", "XeSS"], ["fsr31", "FSR 3.1"], ["fsr4", "FSR 4"], ["fsr22", "FSR 2.2"]]),
   control("keep", "Upscaler", "Keep DLSS on", "For when this game turns DLSS off after you change its graphics options.", [["", "Off"], ["on", "On"]]),
-  control("int8", "Upscaler", "FSR 4 on this GPU", "Asks FSR for its lighter FSR 4 model. Needs the FSR output.", onOff),
   control("sharp", "Picture", "Sharpness", "Replaces the game's own sharpening.", [["auto", "Game's own"], ["true", "Custom"]]),
   control("sharpness", "Picture", "Sharpness level", "Used when Sharpness is Custom.", [["0.0", "None"], ["auto", "Low"], ["0.5", "Medium"], ["0.8", "High"]], "auto"),
   control("fps", "Picture", "FPS overlay", "OptiScaler's own counter, to check that it is running.", onOff),
@@ -98,7 +97,7 @@ const calls: Record<string, (...a: any[]) => any> = {
     const helix = g.setup.upscaler === "optiscaler+helixsr";
     return ok({ ...g, check: check(g), other: { found: id in theirs, who: theirs[id] ?? "", can: !!theirs[id] }, status: status(g), folder: ".", folders: ["."], running: open === id, hint: g.setup.upscaler === "none" ? "" : g.setup.upscaler === "helixsr" ? "In the game, choose AMD FSR" : "In the game, turn on DLSS",
       options: { upscaler: ["none", "optiscaler", "optiscaler+helixsr", "helixsr"].map(option), framegen: ["none", "mako"].map(option) },
-      settings: { optiscaler: controls.filter((c) => c.key !== "keep" || (g.engine === "Unreal Engine" && !g.known.reversed)).map((c) => ({ ...c, value: g.values[c.key] ?? (c.key === "output" && helix ? "fsr31" : c.value) })), helixsr: [], mako: [] } });
+      settings: { optiscaler: controls.filter((c) => c.key === "output" ? !helix : c.key !== "keep" || (g.engine === "Unreal Engine" && !g.known.reversed)).map((c) => ({ ...c, value: g.values[c.key] ?? c.value })), helixsr: [], mako: [] } });
   },
   async apply_setup(id: string, upscaler: string, framegen: string) {
     const g = find(id), next = { upscaler, framegen };

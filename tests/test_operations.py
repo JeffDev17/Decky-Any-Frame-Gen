@@ -195,10 +195,12 @@ class Operations(DeckCase):
         self.assertEqual("true", value("log"))
         self.github.versions["optiscaler/OptiScaler"] = "0.9.5"
         self.assertEqual(["Cyber"], self.ok(self.install("optiscaler"))["updated"])
-        self.assertEqual(("fsr22", "true", "true"), (value("output"), value("fps"), value("log")))
+        self.assertEqual(("fsr22", "true", "true"), (ini.get(files.read_text(path), "Upscalers", "Dx12Upscaler"),
+                                                     value("fps"), value("log")))
         self.ok(self.apply("10", "optiscaler"))
         self.ok(self.apply("10", BOTH))                             # HelixSR needs its own output again
-        self.assertEqual("fsr31", value("output"))
+        self.assertNotIn("output", [s["key"] for s in self.show("10")["settings"]["optiscaler"]])
+        self.assertEqual("fsr31", ini.get(files.read_text(path), "Upscalers", "Dx12Upscaler"))
         self.ok(put("10", "optiscaler", "fps", "auto"))
         self.assertEqual("auto", value("fps"))
         self.fails(put("10", "optiscaler", "fps", "x"), "bad_choice")
@@ -209,6 +211,33 @@ class Operations(DeckCase):
         self.assertEqual('WINEDLLOVERRIDES="version=n,b" %command%', options)
         self.assertFalse((self.cp / "bin/x64/dxgi.dll").exists())
         self.assertEqual("active", self.show("10")["status"])
+
+    def test_fsr_31_and_fsr_4_are_two_choices(self):
+        def value():
+            return next(s["value"] for s in self.show("10")["settings"]["optiscaler"] if s["key"] == "output")
+
+        def written():
+            text = files.read_text(path)
+            return tuple(ini.get(text, *name) for name in (("Upscalers", "Dx12Upscaler"), ("FSR", "Fsr4ForceEnableInt8"),
+                                                           ("FSR", "UpscalerIndex")))
+        put, path = games.SetSetting(self.app), self.cp / "bin/x64/OptiScaler.ini"
+        self.ok(put("10", "optiscaler", "output", "fsr4"))          # chosen before the tool is in the game
+        self.assertEqual("fsr4", value())
+        self.ok(self.apply("10", "optiscaler"))
+        self.assertEqual(("fsr31", "true", "auto"), written())
+        files.write_text(path, ini.put(files.read_text(path), "FSR", "UpscalerIndex", "1"))     # the in-game menu
+        self.assertEqual("fsr31", value())
+        self.ok(put("10", "optiscaler", "output", "fsr31"))
+        self.assertEqual((("fsr31", "auto", "auto"), "fsr31"), (written(), value()))
+        self.ok(put("10", "optiscaler", "output", "auto"))
+        self.assertEqual((("auto", "auto", "auto"), "auto"), (written(), value()))
+        # From before the split: FSR with "FSR 4 on this GPU" switched on.
+        for section, key, to in (("Upscalers", "Dx12Upscaler", "fsr31"), ("FSR", "Fsr4ForceEnableInt8", "true")):
+            files.write_text(path, ini.put(files.read_text(path), section, key, to))
+        self.assertEqual("fsr4", value())
+        self.ok(self.apply("10", BOTH))
+        self.ok(self.apply("10", "optiscaler"))
+        self.assertEqual("auto", ini.get(files.read_text(path), "FSR", "UpscalerIndex"))
 
     def test_updates(self):
         def tool(tool_id):

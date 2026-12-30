@@ -38,7 +38,8 @@ class RealPackages(DeckCase):
         known = ini.entries(text)
         for setting in self.app.tools["optiscaler"].settings:
             if setting.ini:
-                self.assertIn("|".join(setting.ini), known, "this OptiScaler no longer has the setting")
+                for section, key, _ in setting.lines(setting.default):
+                    self.assertIn("%s|%s" % (section, key), known, "this OptiScaler no longer has the setting")
         self.ok(games.RestoreGame(self.app)("10", ""))
         self.assertEqual(before, self.snapshot(folder))
 

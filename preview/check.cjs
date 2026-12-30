@@ -41,7 +41,8 @@ const shots = process.env.SHOTS;
   await step("tabs show icons when names no longer fit", async () =>
     assert.equal(await deck.locator(".afg-tabs").first().getAttribute("data-names"), "false"));
   await step("OptiScaler settings, names kept while they fit", async () => {
-    await press("OptiScaler"); await see("Output"); await shot("5-optiscaler");
+    await press("OptiScaler"); await see("Sharpness"); assert.equal(await deck.getByText("Output", { exact: true }).count(), 0); // HelixSR draws the picture
+    await shot("5-optiscaler");
     assert.equal(await deck.locator(".afg-plain").getAttribute("data-names"), "true");
     await press("Picture"); await deck.locator(".afg-setting", { hasText: "FPS overlay" }).getByRole("button", { name: "On" }).click();
     await deck.locator(".afg-setting", { hasText: "FPS overlay" }).locator('[aria-pressed="true"]', { hasText: "On" }).waitFor();
@@ -51,7 +52,7 @@ const shots = process.env.SHOTS;
     await press("MAKO"); await deck.locator(".afg-mako").getByRole("tablist").first().waitFor(); await shot("6-mako");
   });
   await step("L1 and R1 change tabs", async () => {
-    await press("This game"); await page.keyboard.press("e"); await see("Output");
+    await press("This game"); await page.keyboard.press("e"); await see("Sharpness");
     await page.keyboard.press("q"); await see("Restore original");
   });
   await step("an open game is locked", async () => {
@@ -137,7 +138,10 @@ const shots = process.env.SHOTS;
     await press("Keep DLSS on"); await see("Done. Open the game and turn DLSS on. It should stay on."); assert.match(await launch("2863640"), /%command% -ExecCmds="r\.NGX\.DLSS\.Enable 1,/); await shot("56-keep");
     const keep = deck.locator(".afg-setting", { hasText: "Keep DLSS on" }), flip = async (to, there) => { await keep.getByRole("button", { name: to, exact: true }).click(); for (let i = 0; i < 40 && /ExecCmds/.test(await launch("2863640")) !== there; i++) await page.waitForTimeout(150); assert.equal(/ExecCmds/.test(await launch("2863640")), there); await see("All set. You can open the game."); await solid(keep); };
     await press("OptiScaler"); await flip("Off", false);
-    await flip("On", true); await shot("58-keep-setting"); await press("This game");
+    await flip("On", true); await shot("58-keep-setting");
+    const output = deck.locator(".afg-setting", { hasText: "FSR 3.1 runs lighter" });
+    await output.getByRole("button", { name: "FSR 3.1", exact: true }).click(); await output.locator('[aria-pressed="true"]', { hasText: "FSR 3.1" }).waitFor(); await solid(output); await shot("58-output");
+    await press("This game");
     await played("off"); await press("Games"); await press("The Midnight Walk", false); await see("The game turned DLSS off again");
     await press("Reset the game's own options"); await see("Done. Open the game and turn it on again."); await see("Put my own options back"); await shot("53-reset");
     await played("missing"); await press("Games"); await press("The Midnight Walk", false); await see("The game started without OptiScaler"); await shot("54-missing");

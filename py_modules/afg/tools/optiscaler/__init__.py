@@ -19,6 +19,11 @@ LOG = "OptiScaler.log"
 # Typed into the game's console as it starts. That outranks what an Unreal game's own menu sets later: NVIDIA's plugin
 # switches DLSS with a lower rank, and quality presets rank lower still.
 KEEP = '-ExecCmds="r.NGX.DLSS.Enable 1,r.TemporalAA.Upscaler 1,r.AntiAliasingMethod 4"'
+# AMD's file offers FSR 4 only to newer GPUs than the Deck's, unless its int8 model is forced. Whatever it offers first
+# is what runs (index "auto"), so on the Deck that switch alone tells FSR 3.1 and FSR 4 apart.
+OUTPUTS = {choice: [("Upscalers", "Dx12Upscaler", upscaler), ("FSR", "Fsr4ForceEnableInt8", int8), ("FSR", "UpscalerIndex", "auto")]
+           for choice, upscaler, int8 in (("fsr31", "fsr31", "auto"), ("fsr4", "fsr31", "true"),
+                                          ("auto", "auto", "auto"), ("fsr22", "fsr22", "auto"))}
 PATCHER, PATCHER_REPO = "OptiPatcher.asi", "optiscaler/OptiPatcher"
 logger = logging.getLogger("afg")
 
@@ -33,13 +38,11 @@ class OptiScaler(DownloadedTool):
     required = ("OptiScaler.dll", INI)
     size_mb = 55
     settings = (
-        Setting("output", "Output", "What draws the final picture.",
-                [("auto", "XeSS"), ("fsr31", "FSR 3.1 / 4"), ("fsr22", "FSR 2.2")], "auto",
-                ("Upscalers", "Dx12Upscaler")),
+        Setting("output", "Output", "What draws the final picture. FSR 3.1 runs lighter on the Deck, FSR 4 looks better.",
+                [("auto", "XeSS"), ("fsr31", "FSR 3.1"), ("fsr4", "FSR 4"), ("fsr22", "FSR 2.2")], "auto",
+                ("Upscalers", "Dx12Upscaler"), writes=OUTPUTS),
         Setting("keep", "Keep DLSS on", "For when this game turns DLSS off after you change its graphics options.",
                 [("", "Off"), ("on", "On")]),
-        Setting("int8", "FSR 4 on this GPU", "Asks FSR for its lighter FSR 4 model. Needs the FSR output.",
-                ON_OFF, "auto", ("FSR", "Fsr4ForceEnableInt8")),
         Setting("sharp", "Sharpness", "Replaces the game's own sharpening.",
                 [("auto", "Game's own"), ("true", "Custom")], "auto", ("Sharpness", "OverrideSharpness"), "Picture"),
         Setting("sharpness", "Sharpness level", "Used when Sharpness is Custom.",
@@ -85,6 +88,8 @@ class OptiScaler(DownloadedTool):
         return [p for p in free if p not in failed or p == chosen]
 
     def offers(self, setting: Setting, ctx: GameContext) -> bool:
+        if setting.key == "output":
+            return "helixsr" not in ctx.tools       # HelixSR draws the picture then
         return setting.key != "keep" or self.can_keep(ctx)
 
     @staticmethod

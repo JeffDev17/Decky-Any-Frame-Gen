@@ -51,6 +51,19 @@ class Setting:
     default: str = ""
     ini: Optional[Tuple[str, str]] = None
     group: str = "Upscaler"
+    writes: Dict[str, List[Tuple[str, str, str]]] = field(default_factory=dict)     # choices that need several ini values
+
+    def lines(self, value: str) -> List[Tuple[str, str, str]]:
+        """What choosing `value` writes in the ini."""
+        return self.writes.get(value) or ([(*self.ini, value)] if self.ini else [])
+
+    def read(self, values: Dict[str, str]) -> str:
+        """The choice these ini values ("section|key") stand for."""
+        def fits(lines: List[Tuple[str, str, str]]) -> bool:
+            return all(values.get("%s|%s" % (section, key), "auto") == value for section, key, value in lines)
+        current = values.get("|".join(self.ini or ()), self.default)
+        return next((v for v in self.writes if fits(self.writes[v])), None) or \
+            next((v for v in self.writes if self.writes[v][0][2] == current), current)
 
 
 @dataclass

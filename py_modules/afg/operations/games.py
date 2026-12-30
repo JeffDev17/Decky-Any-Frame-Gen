@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import re
 import time
+from dataclasses import replace
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
@@ -149,12 +150,12 @@ class ShowGame(GameOperation):
         plain = self.context(game, contents, ours, "")
         if status == "active" and "optiscaler" in record["tools"] and plain.known.patch and not record["prefs"].get("patcher"):
             status = "pending"                      # set up before the plugin knew about this game's fix
-        settings = {}
+        settings, inside = {}, replace(plain, tools=(record or {}).get("tools", []))
         for tool in self.app.tools.values():
             settings[tool.id] = [
                 {"key": s.key, "label": s.label, "help": s.help, "group": s.group,
                  "options": [{"value": v, "name": n} for v, n in s.options],
-                 "value": self._value(s, chosen, prefs["values"], record)} for s in tool.settings if tool.offers(s, plain)]
+                 "value": self._value(s, chosen, prefs["values"], record)} for s in tool.settings if tool.offers(s, inside)]
         return Result.success(
             appid=game.appid, name=game.name, source=game.source, detail=game.detail, steam=game.steam, keep=game.keep,
             notes=self._notes(game), setup=setup_of(record), status=status,
@@ -192,9 +193,8 @@ class ShowGame(GameOperation):
     def _value(setting: Any, chosen: Dict[str, str], prefs: Dict[str, str], record: Optional[Dict[str, Any]]) -> str:
         if not setting.ini:
             return prefs.get(setting.key, setting.default)
-        name = "|".join(setting.ini)
         written = ((record or {}).get("ini") or {}).get("written", {})
-        return chosen.get(name, written.get(name, setting.default))
+        return setting.read(dict(written, **chosen))
 
 
 class ApplySetup(GameOperation):
@@ -382,12 +382,15 @@ class SetSetting(GameOperation):
             prefs["values"][key] = value
             self.app.store.save_prefs(appid, prefs)
             return Result.success(apply=bool(record and tool_id in record["tools"]))
-        name = "|".join(setting.ini)
-        prefs["ini"][name] = value
+        lines = setting.lines(value)
+        prefs["ini"].update(("%s|%s" % (section, name), to) for section, name, to in lines)
         self.app.store.save_prefs(appid, prefs)
         if record and tool_id in record["tools"] and record.get("ini"):
             path = files.child(Path(record["folder"]), record["ini"]["path"])
-            files.write_text(path, ini.put(files.read_text(path), *setting.ini, value))
+            text = files.read_text(path)
+            for line in lines:
+                text = ini.put(text, *line)
+            files.write_text(path, text)
         return Result.success(apply=False)
 
 
