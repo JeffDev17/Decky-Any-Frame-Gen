@@ -17,7 +17,8 @@
     "test": "npm run test:backend && npm run test:ui",
     "test:backend": "python3 -m unittest discover -s tests",
     "test:ui": "node --test tests/*.test.mjs",
-    "test:screens": "node preview/check.cjs"
+    "test:screens": "node preview/check.cjs",
+    "demo": "node preview/demo.mjs"
   },
   "devDependencies": {
     "@decky/rollup": "^1.0.2",

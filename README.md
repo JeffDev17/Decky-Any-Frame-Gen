@@ -1,22 +1,81 @@
 # Decky Any Frame Gen
 
-Frame generation and upscaling tools for the Steam Deck in one [Decky](https://decky.xyz) plugin. Pick what each game uses, see what is installed and up to date, and go back to the original game any time.
+**OptiScaler, MAKO and HelixSR in one Steam Deck plugin.** Pick what each game uses, see what is installed and up to date, and go back to the original game any time.
 
-| Tool | What it does |
-| --- | --- |
-| OptiScaler | Swaps the game's upscaler for FSR or XeSS |
-| MAKO | Adds frames from outside the game. Its own panel is built in |
-| HelixSR | FSR 4 upscaling, inside OptiScaler or on its own in games with FSR 3.1 |
+![License: GPL-3.0-or-later](https://img.shields.io/badge/license-GPL--3.0--or--later-35bd6d?style=flat-square) ![Platform: SteamOS](https://img.shields.io/badge/platform-SteamOS-35bd6d?style=flat-square) ![Status: early version](https://img.shields.io/badge/status-early_version-ffc766?style=flat-square)
 
-**Early version.** It has automated tests, but it has not been tried on many games yet. Games with anti-cheat are blocked for tools that change files. Only games installed through Steam are listed.
+<p align="center">
+  <img src="docs/full-screen.png" width="640" alt="Full screen: the upscaler and frame generation choices for one game" />
+</p>
+
+> [!NOTE]
+> This is an early version. It has automated tests and was tried with the real OptiScaler, HelixSR and MAKO packages, but not yet on many real games. This is an independent community project. It is not an official release of Decky Loader, OptiScaler, MAKO or HelixSR.
+
+## Highlights
+
+- **One setup per game.** Choose an upscaler and a frame generator. The plugin downloads what is missing, puts the files in the right folder and fills in Steam's launch options.
+- **Everything can be undone.** The game's own files are kept next to the new ones. *Restore original* puts back the files and your launch options, and a change that fails halfway is undone by itself.
+- **Clear signs.** Installed, not installed, in use, waiting to be applied, not possible in this game and why.
+- **Easy updates.** Each tool shows *up to date* or *update available*. One tap updates the tool and the closed games that use it.
+- **Two views.** A small panel to use while playing, and a full screen with every option. L1 and R1 change tabs.
+- **MAKO's own panel, built in.** Unchanged, with all of its controls.
+
+<p align="center">
+  <img src="docs/small-panel.png" width="520" alt="The small panel in the Quick Access menu" />
+  <br />
+  <img src="docs/tools.png" width="520" alt="The Tools tab, with versions and updates" />
+</p>
+
+## The tools
+
+| Tool | What it does | Which games | How it gets here |
+| --- | --- | --- | --- |
+| [OptiScaler](https://github.com/optiscaler/OptiScaler) | Swaps the game's upscaler for FSR or XeSS | Windows games with DLSS, FSR 3.1 or XeSS | Downloaded from its releases, 55 MB |
+| [MAKO](https://github.com/eugeniosegala/MAKO) | Adds frames from outside the game | Almost any game | Comes with the plugin |
+| [HelixSR](https://github.com/lonewolf0622/HelixSR) | FSR 4 upscaling on GPUs that don't have it | Inside OptiScaler, or on its own in games with FSR 3.1 | Downloaded from its releases, 295 MB |
+
+**What works together**
+
+| | MAKO | No frame generation |
+| --- | --- | --- |
+| Game's own upscaler | Yes | Original game |
+| OptiScaler | Yes | Yes |
+| OptiScaler + HelixSR | Yes | Yes |
+| HelixSR on its own | Yes | Yes |
+
+HelixSR runs inside OptiScaler or on its own, never both in one game. The plugin only offers combinations that fit.
 
 ## Install
 
-1. In Decky's settings, turn on **Developer mode**.
-2. Under **Developer**, choose **Install plugin from ZIP file** and pick `any-frame-gen.zip`.
-3. If you have the separate MAKO plugin, remove it: both would control the same files.
+1. Install [Decky Loader](https://github.com/SteamDeckHomebrew/decky-loader) if you don't have it.
+2. In Decky's settings, turn on **Developer mode**.
+3. Under **Developer**, choose **Install Plugin from ZIP File** and pick `any-frame-gen.zip` from this repository's releases. If there is no release yet, [build it](#develop).
+4. If you have the separate MAKO Decky plugin, remove it. Both would control the same files.
 
-Before uninstalling the plugin, use **Tools > Remove** for each tool, so every game gets its files and launch options back.
+## Use
+
+1. Close the game and open **Any Frame Gen** in the Quick Access menu.
+2. Choose the game, then its **Upscaler** and **Frame generation**.
+3. Press **Download and apply**, and wait for *All set*.
+4. Open the game and choose DLSS in its graphics settings, or FSR if there is no DLSS. For HelixSR on its own, choose AMD FSR.
+5. Adjust MAKO in its tab while you play. OptiScaler changes show up after the game restarts.
+
+### If something goes wrong
+
+| Problem | Try |
+| --- | --- |
+| The game doesn't start | OptiScaler > **Loading** > **Load as**, pick the next name, then apply again |
+| The tool doesn't seem to run | Turn on **FPS overlay** under OptiScaler > **Picture**. In full screen, check **Program folder** if the game shows one |
+| *A game update replaced files* | **Apply again** |
+| You want everything as it was | **Restore original** |
+
+### Good to know
+
+- Games with anti-cheat are blocked for OptiScaler and HelixSR, because changed files can get an account banned.
+- Only games installed through Steam are listed.
+- HelixSR's DLSS mode is not included. It has to be built on the Deck with NVIDIA's files.
+- A new MAKO version arrives with a new version of this plugin.
+- Before uninstalling the plugin, use **Tools > Remove** on each tool, so every game gets its files and launch options back.
 
 ## Develop
 
@@ -27,6 +86,7 @@ npm install
 npm run preview        # http://localhost:8088, in ordinary Chrome with DevTools
 npm test               # backend and screen rules
 npm run test:screens   # drives the running preview (npm i --no-save playwright)
+npm run demo           # out/demo.html, clickable screens with sample data
 npm run package        # out/any-frame-gen.zip
 ```
 
@@ -52,6 +112,14 @@ upstream.json              the MAKO version that is built in
 
 **A new MAKO version**: change `version`, `tag` and `commit` in `upstream.json`, delete `.work`, run the tests.
 
+## Credits
+
+- [Eugenio Segala and contributors](https://github.com/eugeniosegala/MAKO) for MAKO, its panel and its renderer
+- [The OptiScaler team](https://github.com/optiscaler/OptiScaler)
+- [lonewolf0622](https://github.com/lonewolf0622/HelixSR) for HelixSR
+- [Multi-Frame Gen](https://github.com/MWGIH/DeckyMultiFrameGen), which inspired this plugin, and [Decky LSFG-VK](https://github.com/xXJSONDeruloXx/decky-lsfg-vk), a reference for its tabs
+- [Decky Loader](https://github.com/SteamDeckHomebrew/decky-loader)
+
 ## Licence
 
-GPL-3.0-or-later. See [NOTICE.md](NOTICE.md) for the projects this builds on.
+Free and open source under GPL-3.0-or-later. MAKO's frame generation model has its own non-commercial licence. See [NOTICE.md](NOTICE.md).
