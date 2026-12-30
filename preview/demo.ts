@@ -12,7 +12,7 @@ const plain = (): Setup => ({ upscaler: "none", framegen: "none" });
 const game = (appid: string, name: string, features: string[], more = {}) => ({ appid, name, features, setup: plain(), status: "none", anticheat: false, windows: true, versions: {} as Record<string, string>, values: {} as Record<string, string>, source: "steam", detail: "", steam: appid, keep: "steam", notes: [] as string[], blocked: "", engine: "", played: "", reset: false, way: 0, known: { listed: true, fails: false, inputs: features.includes("xess") ? ["DLSS", "XeSS"] : ["DLSS"], patch: false, page: "", reversed: false }, ...more });
 const added = (appid: string, name: string, source: string, detail: string, more = {}) => game(appid, name, [], { source, detail, keep: "shortcut", ...more });
 const dolphin = { notes: ["Dolphin is a Flatpak app, so MAKO loads in everything it runs", "In Dolphin's graphics settings, choose Vulkan"] };
-const recomp = { keep: "own", steam: "", notes: ["If nothing changes, choose Vulkan in the game's graphics settings"] };
+const recomp = { notes: ["Every game you open from it gets MAKO. If nothing changes, choose Vulkan in the game's graphics settings"] };
 const heroic = "Set MAKO inside Heroic: the game's Settings > Advanced > Wrapper, enter /home/deck/.local/bin/mako-run";
 const games = [
   game("1091500", "Cyberpunk 2077", ["dlss", "dlssg", "fsr31", "xess"]), game("870780", "Control Ultimate Edition", ["dlss"]),
@@ -23,7 +23,7 @@ const games = [
   game("2124490", "SILENT HILL 2", ["dlss"]), game("1817070", "Marvel's Spider-Man Remastered", ["dlss", "xess"]), game("1716740", "Starfield", ["dlss"]),
   added("3000000001", "Super Mario Sunshine", "emudeck", "Dolphin", dolphin), added("3000000002", "Metroid Prime", "emudeck", "Dolphin", dolphin),
   added("3000000003", "Shadow of the Colossus", "emudeck", "PCSX2", { notes: ["In PCSX2's graphics settings, choose Vulkan"] }),
-  added("10000000001", "Zelda 64: Recompiled", "recomp", "Recomp", recomp), added("10000000002", "Sonic Unleashed Recompiled", "recomp", "Recomp", recomp),
+  added("3000000006", "RecompLauncher", "recomp", "All its games", recomp),
   added("3000000004", "Hades", "heroic", "Heroic", { blocked: heroic }), added("3000000005", "Celeste", "other", "Added to Steam")];
 const sources = [["steam", "Steam", ""], ["emudeck", "EmuDeck", ""], ["recomp", "RecompLauncher", ""], ["heroic", "Heroic", heroic], ["other", "Other", ""]];
 const self = { version: "0.1.11", latest: "", update: false, url: "https://github.com/JeffDev17/Decky-Any-Frame-Gen/releases", size_mb: 28 };

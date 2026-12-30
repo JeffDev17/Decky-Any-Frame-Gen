@@ -3,6 +3,7 @@ import json
 import tempfile
 import unittest
 import zipfile
+import zlib
 from pathlib import Path
 
 from support import DeckCase, FakeGitHub
@@ -47,7 +48,7 @@ class Launchers(DeckCase):
             ("3000000008", "RecompLauncher", "/home/deck/Applications/RecompLauncher.AppImage", "--bigpicture"))
         rows = self.rows()
         self.assertEqual({"Cyber": "steam", "Wind Waker": "emudeck", "Hades": "heroic", "Witcher": "lutris", "Celeste": "other",
-                          "Chrono": "other"}, {n: g["source"] for n, g in rows.items()})
+                          "Chrono": "other", "RecompLauncher": "recomp"}, {n: g["source"] for n, g in rows.items()})
         self.assertEqual(("Dolphin", "RetroDECK"), (rows["Wind Waker"]["detail"], rows["Chrono"]["detail"]))
         self.assertEqual("no", self.show("3000000004")["options"]["framegen"][1]["level"])
         self.assertIn("Settings > Advanced > Wrapper", self.show("3000000004")["options"]["framegen"][1]["reason"])
@@ -106,41 +107,54 @@ class Launchers(DeckCase):
         by_hand = "/home/deck/.local/bin/mako-run %command%"
         self.assertEqual(by_hand, self.ok(self.apply(ZELDA, fg="mako", options=by_hand))["launch_options"])
 
-    def test_recomp_is_set_inside_its_launcher(self):
-        library = self.add_recomps(zelda64="--fullscreen", mario="gamemoderun %command%")
-        before = json.loads(library.read_text())
+    def test_recomp_launcher_gets_mako_for_all_its_games(self):
+        library = self.add_recomps(zelda64="--fullscreen")
+        before = library.read_text()
         script = self.home / ".local/share/com.recomplauncher.app/steam-launch/zelda64.sh"
         script.parent.mkdir()
         script.write_text("#!/bin/sh\nexec '/x/RecompLauncher.AppImage' --play 'zelda64' \"$@\"\n")
-        self.add_shortcuts((ZELDA, "Zelda 64", '"%s"' % script, ""))
+        self.add_shortcuts((MARIO, "RecompLauncher", '"/home/deck/RecompLauncher.AppImage"', "--bigpicture"),
+                           (ZELDA, "Zelda 64", '"%s"' % script, ""), (PCSX, "Sandboxed", "flatpak", "run com.recomplauncher.RecompLauncher"))
         rows = self.rows()
-        self.assertEqual({"Zelda64", "Mario"}, set(rows))
-        self.assertEqual((ZELDA, ""), (rows["Zelda64"]["steam"], rows["Mario"]["steam"]))
-        appid = rows["Zelda64"]["appid"]
-        self.processes.programs = {"recomplauncher"}
-        self.fails(self.apply(appid, fg="mako"), "running")
-        self.assertEqual(before, json.loads(library.read_text()))
-        self.processes.programs = set()
-        self.assertNotIn("launch_options", self.ok(self.apply(appid, fg="mako")))
-        after = json.loads(library.read_text())
-        self.assertEqual(self.wrapper + " %command% --fullscreen", after["installed"]["zelda64"]["args"])
-        self.assertEqual("active", self.show(appid)["status"])
-        after["installed"]["zelda64"]["args"] = "--fullscreen"
-        self.assertEqual(before, after)
-        self.processes.open = {ZELDA}
-        self.assertTrue(self.show(appid)["running"])
-        self.processes.open = set()
-        self.ok(self.restore(appid))
-        self.assertEqual(before, json.loads(library.read_text()))
+        self.assertEqual({"RecompLauncher": "All its games", "Zelda 64": "Recomp", "Sandboxed": "All its games"},
+                         {n: r["detail"] for n, r in rows.items()})
+        self.assertEqual({"recomp"}, {r["source"] for r in rows.values()})
+        self.assertIn("Every game you open from it", self.show(MARIO)["notes"][0])
+        with_mako = self.ok(self.apply(MARIO, fg="mako", options="--bigpicture"))["launch_options"]
+        self.assertEqual(self.wrapper + " %command% --bigpicture", with_mako)
+        self.assertEqual("--bigpicture", self.ok(self.restore(MARIO, with_mako))["launch_options"])
+        self.assertEqual("no", self.show(PCSX)["options"]["framegen"][1]["level"])
+        self.assertEqual(before, library.read_text())
 
-    def test_recomp_removed_since(self):
-        library = self.add_recomps(zelda64="")
-        appid = self.rows()["Zelda64"]["appid"]
-        self.ok(self.apply(appid, fg="mako"))
-        self.assertEqual("own", self.ok(tools.ListTools(self.app)())["tools"][1]["games"][0]["keep"])
-        library.write_text('{"installed": {}}')
-        self.ok(self.restore(appid))
+    def old_recomp(self, key, launch):
+        """What versions up to 0.1.11 kept for one game inside RecompLauncher."""
+        appid = str(10 ** 10 + zlib.crc32(key.encode()))
+        self.app.store.save_record(appid, {"name": key, "keep": "own", "setup": {"upscaler": "none", "framegen": "mako"}, "tools": ["mako"],
+                                           "launch": launch, "versions": {}, "prefs": {}, "folder": str(self.home), "files": [], "state": "applied"})
+        return appid
+
+    def test_single_recomps_set_up_before_are_put_back(self):
+        library = self.add_recomps(zelda64="--fullscreen", mario="", sonic="gamemoderun %command%")
+        before = json.loads(library.read_text())
+        changed = json.loads(library.read_text())
+        changed["installed"]["zelda64"]["args"] = self.wrapper + " %command% --fullscreen"
+        changed["installed"]["mario"]["args"] = self.wrapper + " %command%"
+        library.write_text(json.dumps(changed))
+        ours = {"wrapper": self.wrapper, "command": True}
+        self.old_recomp("zelda64", ours)
+        mario = self.old_recomp("mario", ours)
+        self.old_recomp("gone", ours)
+        self.processes.programs = {"recomplauncher"}
+        self.fails(games.LeaveRecomps(self.app)(), "running")
+        self.fails(self.restore(mario), "running")
+        self.assertEqual(changed, json.loads(library.read_text()))
+        self.assertIn("Close it once", self.sources()["recomp"]["text"])
+        self.processes.programs = set()
+        self.ok(self.restore(mario))
+        self.ok(games.LeaveRecomps(self.app)())
+        self.assertEqual(before, json.loads(library.read_text()))
         self.assertEqual({}, self.app.store.records())
+        self.assertIn("Add RecompLauncher itself to Steam", self.sources()["recomp"]["text"])
 
     def test_signs_for_launchers_without_games(self):
         for folder in (".config/EmuDeck", ".config/heroic", ".local/share/com.recomplauncher.app"):

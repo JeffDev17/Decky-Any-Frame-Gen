@@ -54,13 +54,9 @@ def add_launchers(deck):
              ("3000000002", "Metroid Prime", dolphin, 'vblank_mode=0 %command% -b -e "/roms/gc/Prime.iso"'),
              ("3000000003", "Shadow of the Colossus", pcsx2, '-batch -fullscreen "/roms/ps2/SotC.iso"'),
              ("3000000004", "Hades", '"/usr/bin/flatpak"', "run com.heroicgameslauncher.hgl heroic://launch/hades"),
-             ("3000000005", "Celeste", '"/home/deck/Games/Celeste/Celeste"', "")]
+             ("3000000005", "Celeste", '"/home/deck/Games/Celeste/Celeste"', ""),
+             ("3000000006", "RecompLauncher", '"/home/deck/Applications/RecompLauncher.AppImage"', "")]
     deck.add_shortcuts(*added)
-    library = deck.add_recomps(zelda64="", sonic="--fullscreen")
-    data = json.loads(library.read_text())
-    for key, name in (("zelda64", "Zelda 64: Recompiled"), ("sonic", "Sonic Unleashed Recompiled")):
-        data["installed"][key]["name"] = name
-    library.write_text(json.dumps(data))
     return {a[0]: a[3] for a in added}
 
 

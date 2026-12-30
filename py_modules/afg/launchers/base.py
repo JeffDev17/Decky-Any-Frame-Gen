@@ -4,7 +4,6 @@ from __future__ import annotations
 from pathlib import Path
 from typing import List, Optional, Tuple
 
-from ..infrastructure.process import Processes
 from ..infrastructure.shortcuts import Shortcut
 from ..infrastructure.steam import Game
 
@@ -44,13 +43,3 @@ class Launcher:
             more["blocked"] = "MAKO already starts from this shortcut's Target. Change it in Steam's Properties"
         return Game(shortcut.appid, shortcut.name, self.home, source=self.id, detail=detail, keep="shortcut",
                     **more)  # type: ignore[arg-type]
-
-    # Only for launchers that keep their games' launch options themselves (Game.keep == "own").
-    def ready(self, processes: Processes) -> None:
-        """Raises when the launcher can't be changed right now."""
-
-    def read_options(self, game: Game) -> str:
-        raise NotImplementedError
-
-    def write_options(self, game: Game, options: str) -> None:
-        raise NotImplementedError

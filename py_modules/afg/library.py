@@ -28,6 +28,3 @@ class Library:
 
     def game(self, appid: str) -> Optional[Game]:
         return next((g for g in self.everything() if g.appid == str(appid)), None)
-
-    def launcher(self, game: Game) -> launchers.Launcher:
-        return next(x for x in self.launchers if x.id == game.source)

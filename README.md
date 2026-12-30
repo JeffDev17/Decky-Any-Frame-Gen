@@ -18,7 +18,7 @@
 - **Clear signs.** Installed, not installed, in use, waiting to be applied, not possible in this game and why.
 - **Easy updates.** Each tool shows *up to date* or *update available*. One tap updates the tool and the closed games that use it.
 - **Two views.** A small panel to use while playing, and a full screen with every option. L1 and R1 change tabs.
-- **More than Steam's own games.** Emulator games from EmuDeck, recomps from RecompLauncher and other non-Steam games are listed too, and can use MAKO.
+- **More than Steam's own games.** Emulator games from EmuDeck, RecompLauncher and other non-Steam games are listed too, and can use MAKO.
 - **Knows the games.** A built-in list of over 600 games says what works and what to turn on inside each one. For the rest, the plugin reads the game's files and decides from those. "Set it up for me" picks and applies the best setup.
 - **Tells you if it worked.** A notice when a game starts says which tools are really running. If one is not, the game's page offers the next thing to try as a button.
 - **Updates itself.** When a new version is out, the plugin shows it, downloads and checks it, and Decky asks before installing.
@@ -56,7 +56,7 @@ These games can use MAKO. OptiScaler and HelixSR stay limited to games installed
 | Where the game comes from | How it is found | How MAKO gets in |
 | --- | --- | --- |
 | [EmuDeck](https://github.com/dragoonDorise/EmuDeck) | Games added with Steam ROM Manager | The game's launch options in Steam. A Flatpak emulator is also prepared as a whole, so MAKO loads in everything it runs |
-| [RecompLauncher](https://github.com/elripalda/RecompLauncher) | Its own library, also games that are not in Steam | The game's launch options inside RecompLauncher, which has to be closed. Its Flatpak version can't start MAKO |
+| [RecompLauncher](https://github.com/elripalda/RecompLauncher) | The launcher itself, added to Steam | The launcher's launch options in Steam, for every game opened from it. Its Flatpak version can't start MAKO |
 | Heroic and Lutris | Games added to Steam | Set inside the launcher. The plugin shows where |
 | Other non-Steam games | Steam's list | The game's launch options in Steam |
 

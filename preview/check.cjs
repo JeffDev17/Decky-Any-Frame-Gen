@@ -114,9 +114,9 @@ const shots = process.env.SHOTS;
     assert.match(await launch("3000000001"), /^vblank_mode=0 \S+\/\.local\/bin\/mako-run %command% -b -e "\/roms\/gc\/Sunshine\.iso"$/);
     await press("Restore original"); await see("Back to the original game."); assert.equal(await launch("3000000001"), before);
   });
-  await step("recomps, and stores that are set up elsewhere", async () => {
-    await press("Games"); await press("RecompLauncher 2"); await press("Zelda 64: Recompiled", false);
-    await deck.locator(".afg-gamegrid").getByRole("button", { name: /^MAKO/ }).click(); await press("Apply"); await see("All set. You can open the game."); await shot("33-recomp");
+  await step("RecompLauncher as a whole, and stores that are set up elsewhere", async () => {
+    await press("Games"); await press("RecompLauncher 1"); await deck.getByRole("button", { name: /All its games/ }).click(); await see(/Every game you open from it gets MAKO/);
+    await deck.locator(".afg-gamegrid").getByRole("button", { name: /^MAKO/ }).click(); await press("Apply"); await see("All set. You can open the game."); await shot("33-recomp"); assert.match(await launch("3000000006"), /mako-run %command%$/);
     await press("Games"); await press("Heroic 1"); await press("Hades", false); await see(/Settings > Advanced > Wrapper/); await shot("34-heroic");
     await press("Tools"); await see("Also on this Deck"); await see("EmuDeck: 3 games"); await shot("35-tools");
     await lab.getByRole("button", { name: "Small panel" }).click(); await press("This game"); await see(/Settings > Advanced > Wrapper/); await shot("36-heroic-small");

@@ -58,6 +58,7 @@ class Plugin:
         return await self._run(tools.RemoveTool, tool)
 
     async def list_games(self):
+        await self._run(games.LeaveRecomps)
         return await self._run(games.ListGames)
 
     async def show_game(self, appid, options=None):

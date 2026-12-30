@@ -66,8 +66,7 @@ class Game:
     source: str = "steam"
     detail: str = ""            # the emulator, or what kind of game it is
     steam: str = ""             # its id in Steam, "" when Steam doesn't have it
-    keep: str = "steam"         # who keeps the launch options: "steam", "shortcut" (also Steam) or "own"
-    own_id: str = ""            # its id in a launcher that keeps them
+    keep: str = "steam"         # who keeps the launch options: "steam", or "shortcut" for games added to it
     flatpak: str = ""           # the Flatpak app it runs in
     blocked: str = ""           # why MAKO can't start from here
     unsure: str = ""            # why it might not work
@@ -75,7 +74,7 @@ class Game:
     played: int = 0             # when Steam last started it
 
     def __post_init__(self) -> None:
-        if not self.steam and self.keep != "own":
+        if not self.steam:
             self.steam = self.appid
 
 

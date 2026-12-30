@@ -1,7 +1,8 @@
 """RecompLauncher: native PC versions of console games. https://github.com/elripalda/RecompLauncher
 
-Its AppImage drops the Vulkan variables that Steam's launch options set, so MAKO can't start from
-Steam here. Every game has launch options inside RecompLauncher, which take a wrapper the same way.
+MAKO goes into the launcher's own launch options in Steam, and reaches every game opened from it. Inside
+RecompLauncher each game has launch options too, but versions before 0.95 beta 3 refuse to start a game with
+a program in them. Versions 0.1.0 to 0.1.11 of this plugin wrote there: `take_back` undoes that.
 """
 from __future__ import annotations
 
@@ -9,9 +10,10 @@ import json
 import re
 import zlib
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, Optional
 
-from ..infrastructure import files
+from ..infrastructure import files, launch_options
+from ..infrastructure.launch_options import Added
 from ..infrastructure.process import Processes
 from ..infrastructure.shortcuts import Shortcut
 from ..infrastructure.steam import Game
@@ -21,43 +23,23 @@ from .base import Launcher
 DATA = ".local/share/com.recomplauncher.app"
 SANDBOX = ".var/app/com.recomplauncher.RecompLauncher/data/com.recomplauncher.app"
 _PLAY = re.compile(r"--play\s+['\"]?([^\s'\"]+)")
+_OLD = 10 ** 10                         # our own numbers for single recomps started here, above every Steam id
 
 
 class Recomp(Launcher):
     id = "recomp"
     name = "RecompLauncher"
     folders = (DATA, SANDBOX)
-    empty = "No recomps installed yet"
+    empty = "Add RecompLauncher itself to Steam, and it shows up here"
 
-    def _library(self) -> Tuple[Path, Dict[str, Any]]:
-        for folder in self.folders:
-            path = self.home / folder / "library.json"
-            data = files.read_json(path, None)
-            if isinstance(data, dict) and isinstance(data.get("installed"), dict):
-                return path, data
-        return self.home / DATA / "library.json", {"installed": {}}
-
-    def collect(self, shortcuts: List[Shortcut]) -> Tuple[List[Game], List[Shortcut]]:
-        path, data = self._library()
-        in_steam: Dict[str, str] = {}
-        rest = []
-        for shortcut in shortcuts:
-            played = self._played(shortcut)
-            if played is None:
-                rest.append(shortcut)
-            elif played:
-                in_steam.setdefault(played, shortcut.appid)
-        blocked = "RecompLauncher's Flatpak version can't start MAKO. Use its AppImage" if SANDBOX in str(path) else ""
-        games = []
-        for key, entry in data["installed"].items():
-            if not isinstance(entry, dict) or not Path(str(entry.get("path") or "/nonexistent")).is_dir():
-                continue
-            # Its own number, above every Steam id, so adding the game to Steam later changes nothing here.
-            appid = str(10 ** 10 + zlib.crc32(key.encode()))
-            games.append(Game(appid, str(entry.get("name") or key), self.home, source=self.id, detail="Recomp",
-                              steam=in_steam.get(key, ""), keep="own", own_id=key, blocked=blocked,
-                              hint="If nothing changes, choose Vulkan in the game's graphics settings"))
-        return games, rest
+    def claim(self, shortcut: Shortcut) -> Optional[Game]:
+        played = self._played(shortcut)
+        if played is None:
+            return None
+        blocked = "RecompLauncher's Flatpak version can't start MAKO. Use its AppImage" if shortcut.flatpak else ""
+        vulkan = "If nothing changes, choose Vulkan in the game's graphics settings"
+        return self.game(shortcut, "Recomp" if played else "All its games", blocked=blocked,
+                         hint=vulkan if played else "Every game you open from it gets MAKO. " + vulkan)
 
     def _played(self, shortcut: Shortcut) -> Optional[str]:
         """The recomp a shortcut plays, "" for the launcher itself, None for anything else."""
@@ -73,18 +55,23 @@ class Recomp(Launcher):
             return None
         return found.group(1) if found else ""
 
-    def ready(self, processes: Processes) -> None:
+    @staticmethod
+    def is_old(appid: str) -> bool:
+        return int(appid) >= _OLD
+
+    def take_back(self, appid: str, launch: Dict[str, Any], processes: Processes) -> None:
+        """Takes MAKO out of the launch options of one game inside RecompLauncher."""
         if processes.is_open("recomplauncher"):         # it keeps its library in memory and saves over ours
             raise AfgError("running", "RecompLauncher is open. Close it first, also from its tray icon.")
-
-    def read_options(self, game: Game) -> str:
-        return str(self._library()[1]["installed"].get(game.own_id, {}).get("args") or "")
-
-    def write_options(self, game: Game, options: str) -> None:
-        path, data = self._library()
-        entry = data["installed"].get(game.own_id)
-        if entry is None:
-            raise AfgError("no_game", "RecompLauncher no longer has this game.")
-        if str(entry.get("args") or "") != options:
-            entry["args"] = options
-            files.write_text(path, json.dumps(data, ensure_ascii=False, indent=2))
+        for folder in self.folders:
+            path = self.home / folder / "library.json"
+            data = files.read_json(path, None)
+            installed = data.get("installed") if isinstance(data, dict) else None
+            for key, entry in installed.items() if isinstance(installed, dict) else ():
+                if str(_OLD + zlib.crc32(key.encode())) != str(appid) or not isinstance(entry, dict):
+                    continue
+                before = str(entry.get("args") or "")
+                after = launch_options.remove(before, Added.from_dict(launch))
+                if after != before:
+                    entry["args"] = after
+                    files.write_text(path, json.dumps(data, ensure_ascii=False, indent=2))
