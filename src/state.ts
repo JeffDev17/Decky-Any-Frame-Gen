@@ -1,6 +1,7 @@
 // One shared state for the small panel and the full screen, and everything the person can do.
 import { useEffect, useReducer } from "react";
 import { addEventListener, removeEventListener } from "@decky/api";
+import { launchNews, type News, type Told } from "./model";
 import * as backend from "./backend";
 import type { GameDetail, GameRow, Keep, Kind, Others, PluginInfo, Setup, Source, Tool } from "./backend";
 import * as steam from "./steam";
@@ -12,7 +13,7 @@ export const state = {
   loaded: false, tools: [] as Tool[], plugin: null as PluginInfo | null, checkedAt: 0, checkError: "", checking: false,
   games: [] as GameRow[], open: "", chosen: "", details: {} as Record<string, GameDetail>,
   drafts: {} as Record<string, Setup>, notices: {} as Record<string, Notice>, busy: null as Busy | null,
-  tab: "game", error: "", others: null as Others | null, looking: false, sources: [] as Source[], shelf: "",
+  tab: "game", error: "", others: null as Others | null, looking: false, sources: [] as Source[], shelf: "", notices_on: true,
 };
 const watchers = new Set<() => void>();
 export function set(change: Partial<typeof state>) { Object.assign(state, change); watchers.forEach((w) => w()); }
@@ -50,7 +51,7 @@ export async function refresh() {
     if (!tools.ok || !games.ok) return set({ error: tools.message || games.message, loaded: true });
     const open = games.data.running.find((a) => games.data.games.some((g) => g.appid === a)) ?? "";
     const known = games.data.games.some((g) => g.appid === state.chosen);
-    set({ tools: tools.data.tools, plugin: tools.data.plugin, checkedAt: tools.data.checked_at, checkError: tools.data.check_error,
+    set({ tools: tools.data.tools, plugin: tools.data.plugin, checkedAt: tools.data.checked_at, checkError: tools.data.check_error, notices_on: tools.data.notices,
       games: games.data.games, sources: games.data.sources });
     set({ open: runningGame() || open, error: "", loaded: true, chosen: known ? state.chosen : "" });
     if (!state.chosen) {
@@ -117,6 +118,28 @@ export const apply = (g: GameDetail) => working("Applying", "", async () => {
     if (!answer.ok) return say(g.appid, false, answer.message);
     forget(g.appid);
     say(g.appid, true, "All set. You can open the game.");
+  } catch (e) {
+    say(g.appid, false, words(e));
+  }
+});
+
+export async function applyBest(g: GameDetail, best: Setup) {
+  if (state.busy) return;
+  set({ drafts: { ...state.drafts, [g.appid]: best } });
+  await apply(g);
+}
+
+/** The step the check after playing offers. */
+export const fix = (g: GameDetail) => working("Changing", "", async () => {
+  hush(g.appid);
+  const { fix: what, state: found } = g.check;
+  try {
+    const before = await readLaunchOptions(g.appid);
+    const answer = await backend.fixGame(g.appid, what, before);
+    const after = answer.data.launch_options;
+    if (after !== undefined && after !== before) await writeLaunchOptions(g.appid, after);
+    if (!answer.ok) return say(g.appid, false, answer.message);
+    say(g.appid, true, what === "back" ? "Your own options are back." : found === "missing" ? "Changed. Open the game to see if it loads now." : "Done. Open the game and turn it on again.");
   } catch (e) {
     say(g.appid, false, words(e));
   }
@@ -223,14 +246,38 @@ export async function change(g: GameDetail, tool: string, key: string, value: st
   await look(g.appid);
 }
 
-/** Runs while the plugin is loaded: download progress, and a quiet look for updates. */
-export function start(): () => void {
+export const setNotices = async (on: boolean) => { set({ notices_on: on }); await backend.setNotices(on); };
+
+/** Says on the Deck's screen what a starting game uses and whether it really runs. A game that was already open when the plugin loaded is left alone. */
+function watchLaunches(show: (news: News, appid: string) => void): () => void {
+  let last = steam.runningGame(), since = 0, told: Told = {}, looking = false, beat = 0;
+  const timer = setInterval(async () => {
+    const id = steam.runningGame();
+    if (id !== last) { last = id; since = id ? Date.now() / 1000 : 0; told = {}; beat = 0; }
+    const seconds = Date.now() / 1000 - since;
+    // Often while it starts, seldom afterwards.
+    if (!since || looking || !state.notices_on || (seconds > 180 && ++beat % 6)) return;
+    looking = true;
+    try {
+      const appid = runningGame(), answer = await backend.watchGame(appid, since - 5);
+      if (!answer.ok || id !== last) return;
+      const [news, after] = launchNews(answer.data, seconds, told, state.tools);
+      told = after;
+      if (news) show(news, appid);
+    } catch { /* the next round tries again */ } finally { looking = false; }
+  }, 2500);
+  return () => clearInterval(timer);
+}
+
+/** Runs while the plugin is loaded: download progress, notices for starting games, and a quiet look for updates. */
+export function start(show: (news: News, appid: string) => void): () => void {
+  const stop = watchLaunches(show);
   const progress = (tool: string, stage: string, done: number, total: number) => {
     if (state.busy) set({ busy: { ...state.busy, tool, stage, done, total } });
   };
   addEventListener("progress", progress);
   void check(false);
-  return () => removeEventListener("progress", progress);
+  return () => { stop(); removeEventListener("progress", progress); };
 }
 
 /** While a screen is shown: load, and notice games opening and closing. */
@@ -240,8 +287,11 @@ export function useLive() {
     void refresh().then(toRunning);
     void findOthers();
     let last = runningGame();
+    let beat = 0;
     const timer = setInterval(() => {
       const now = runningGame();
+      // What the open game does with its upscaler shows while the person looks.
+      if (now && now === state.chosen && ++beat % 4 === 0 && !state.busy) void look(now);
       if (now === last || state.busy) return;
       last = now;
       void refresh();

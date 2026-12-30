@@ -1,5 +1,5 @@
 // What the screens say, worked out from the data. No React here, so it is tested on its own.
-import type { GameDetail, GameRow, GameStatus, Kind, Option, Others, Setup, Source, Tool } from "./backend";
+import type { GameDetail, GameRow, GameStatus, Kind, Option, Others, Setup, Source, Tool, Watch } from "./backend";
 
 export type Sign = "ok" | "can" | "get" | "wait" | "no" | "off" | "new";
 export interface Line { sign: Sign; text: string }
@@ -61,6 +61,55 @@ export function takeOverText(who: string, name: string): string {
     + ` ${who}'s own frame generation goes too, you can choose MAKO here afterwards. If anything fails, the game goes back to how it is now.`;
 }
 
+/** What "Set it up for me" puts in: each half only where nothing speaks against it. Null when there is nothing to offer. */
+export function bestSetup(g: GameDetail): Setup | null {
+  if (g.status !== "none" || g.other?.found) return null;
+  const good = (kind: Kind, id: string) => (option(g, kind, id)?.level === "ok" ? id : NONE);
+  const best = { upscaler: good("upscaler", "optiscaler"), framegen: good("framegen", "mako") };
+  return toolsOf(best).length ? best : null;
+}
+/** What is known about a game before it is touched. Nothing to say about games on no list. */
+export function knownLine(g: GameDetail): Line | null {
+  if (g.source !== "steam" || option(g, "upscaler", "optiscaler")?.level === "no") return null;
+  if (g.known.fails) return { sign: "wait", text: "Others report that OptiScaler doesn't work here" };
+  if (g.known.listed) return { sign: "ok", text: `Known to work with OptiScaler${g.known.inputs.length ? `, through ${g.known.inputs.join(", ")}` : ""}` };
+  return g.known.patch ? { sign: "ok", text: "OptiPatcher has a fix for this game" } : null;
+}
+const CHECKS: Record<string, Sign> = { waiting: "can", working: "ok", off: "no", idle: "wait", missing: "no" };
+/** How it went the last time the game was played. */
+export const checkLine = (g: GameDetail): Line | null => g.check.state ? { sign: CHECKS[g.check.state], text: g.check.text } : null;
+/** What the plugin found in the game's folder. */
+export function foundText(g: GameDetail): string {
+  const names: Record<string, string> = { dlss: "DLSS", dlssg: "DLSS Frame Generation", fsr31: "FSR 3.1", fsr3: "FSR 3", fsr2: "FSR 2", xess: "XeSS" };
+  const found = g.features.map((f) => names[f] ?? f).join(", ");
+  return [g.engine, found ? `Found in the game: ${found}` : "No upscaler files found in the game", g.anticheat ? "Has anti-cheat" : ""].filter(Boolean).join(". ");
+}
+
+/** What was already said about the open game. `last` is what was running at the previous look. */
+export interface Told { start?: boolean; result?: "good" | "bad"; dropped?: boolean; last?: string }
+export interface News { good: boolean; title: string; body: string }
+export const PATIENCE = 90;     // seconds a tool gets to show up before we say it did not
+/** The notice to show now, if any, and what has been said after it. At most four in one session. */
+export function launchNews(w: Watch, seconds: number, told: Told, tools: Tool[]): [News | null, Told] {
+  if (!toolsOf(w.setup).length) return [null, told];
+  const title = w.name ?? "Any Frame Gen";
+  const news = (good: boolean, body: string, change: Told): [News, Told] => [{ good, title, body }, { ...told, ...change }];
+  if (!told.start) return w.status === "damaged" || w.status === "missing"
+    ? news(false, "A tool's files are gone. Open Any Frame Gen to repair it", { start: true, result: "bad", dropped: true })
+    : news(true, `Starting with ${setupName(w.setup, tools)}`, { start: true });
+  const states = w.tools.map((t) => t.state).join(), next = { ...told, last: states };
+  if (!w.tools.length) return [null, told];
+  if (w.tools.every((t) => t.state === "on") && told.result !== "good")
+    return news(true, w.tools.map((t) => `${t.name} ✓${t.text ? ` ${t.text}` : ""}`).join("   "), { result: "good", last: states });
+  const wrong = w.tools.filter((t) => t.state !== "on");
+  if (!told.result) return seconds < PATIENCE ? [null, next]
+    : news(!wrong.some((t) => t.state === "off" || t.state === "dropped"), wrong.map((t) => t.text).join(". "), { result: "bad", last: states });
+  // Twice in a row: changing an option also turns it off for a moment.
+  const dropped = w.tools.find((t) => t.state === "dropped");
+  if (dropped && told.result === "good" && !told.dropped && told.last === states) return news(false, dropped.text, { dropped: true, last: states });
+  return [null, next];
+}
+
 export interface ApplyButton { text: string; enabled: boolean }
 export function applyButton(game: GameDetail, draft: Setup, tools: Tool[], open: boolean, busy: boolean): ApplyButton {
   if (busy) return { text: "Working", enabled: false };
@@ -74,6 +123,8 @@ export function applyButton(game: GameDetail, draft: Setup, tools: Tool[], open:
 
 export function steps(game: GameDetail, draft: Setup, tools: Tool[]): Line[] {
   const used = toolsOf(draft), same = sameSetup(draft, game.setup);
+  // Once it has been played, how that went says more than how it was put in.
+  if (same && game.status === "active" && !["", "waiting"].includes(game.check?.state ?? "")) return [];
   if (!used.length) return [same ? STATUS.none : { sign: "wait", text: game.source === "steam" ? "Will go back to the original files" : "Will go back to how it was" }];
   const absent = missing(draft, tools), files = used.some((t) => t !== "mako");
   const reason = [option(game, "upscaler", draft.upscaler), option(game, "framegen", draft.framegen)].find((o) => o?.level === "maybe")?.reason;
@@ -84,7 +135,7 @@ export function steps(game: GameDetail, draft: Setup, tools: Tool[]): Line[] {
   if (files) out.push(same && game.status !== "none" ? { sign: "ok", text: "Original files kept safe" } : { sign: "can", text: "Original files will be kept" });
   out.push(same ? STATUS[game.status] : { sign: "wait", text: "Not applied yet" });
   if (reason) out.push({ sign: "wait", text: reason });
-  if (same && game.hint && game.source === "steam") out.push({ sign: "can", text: game.hint });
+  if (same && game.hint && game.source === "steam" && game.check.state !== "waiting") out.push({ sign: "can", text: game.hint });
   return out;
 }
 

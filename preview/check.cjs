@@ -17,7 +17,7 @@ const shots = process.env.SHOTS;
   const launch = (id) => page.evaluate((a) => window.demo ? window.demo.answer("/launch/get", [a]) : fetch("/launch/get", { method: "POST", headers: { "X-Preview": "1" }, body: JSON.stringify([a]) }).then((r) => r.json()).then((r) => r.ok), id);
   const step = async (name, fn) => { await fn(); console.log("ok  " + name); };
   await page.goto(process.env.PREVIEW_URL ?? "http://localhost:8088/?view=small");
-  await see("Nothing to apply");
+  await see("Set it up for me");
 
   await step("what was already on the Deck is shown first", async () => {
     await see("Already on your Deck"); await see("3 games set up outside this plugin"); await shot("0-welcome");
@@ -115,8 +115,25 @@ const shots = process.env.SHOTS;
     await lab.getByRole("button", { name: "Small panel" }).click(); await press("This game"); await see(/Settings > Advanced > Wrapper/); await shot("36-heroic-small");
     await press("Change game", false); await press("EmuDeck 3"); await shot("37-shelves-small"); await press("Metroid Prime", false); await shot("38-emulator-small");
   });
+  await step("the plugin finds out what a game needs, and whether it worked", async () => {
+    const played = async (how) => { await lab.locator("#played").selectOption(how); await lab.locator("#open").selectOption("367520"); await page.waitForTimeout(2300); await lab.locator("#open").selectOption(""); await page.waitForTimeout(2300); };
+    await lab.getByRole("button", { name: "Full screen" }).click(); await press("Games"); await press("Steam 11"); await press("RV There Yet?", false);
+    await see("Known to work with OptiScaler, through DLSS"); await see(/Unreal Engine/); await see("Best for this game: OptiScaler + MAKO"); await shot("50-known");
+    await press("Set it up for me"); await see("Play it once with DLSS on. Then this page says whether it worked"); await shot("51-waiting");
+    await played("off"); await press("Games"); await press("RV There Yet?", false); await see("The game turned DLSS off again"); await shot("52-off");
+    await press("Reset the game's own options"); await see("Done. Open the game and turn it on again."); await see("Put my own options back"); await shot("53-reset");
+    await played("missing"); await press("Games"); await press("RV There Yet?", false); await see("The game started without OptiScaler"); await shot("54-missing");
+    await press("Load it another way"); await see("Changed. Open the game to see if it loads now."); assert.equal(await launch("3949040"), 'WINEDLLOVERRIDES="winmm=n,b" ~/.local/bin/mako-run %command%');
+    await played("works"); await press("Games"); await press("RV There Yet?", false); await see("It works: OptiScaler draws this game's picture"); await shot("55-works");
+    await lab.locator("#open").selectOption("3949040"); await see("Starting with OptiScaler + MAKO"); await shot("60-notice-start");
+    await lab.locator("#played").selectOption("works"); await see(/OptiScaler ✓ +MAKO ✓ 2x/); await shot("61-notice-on");
+    await lab.locator("#played").selectOption("off"); await deck.getByRole("alert").getByText("The game turned DLSS off").waitFor({ timeout: 9000 }); await shot("62-notice-off");
+    await lab.locator("#open").selectOption(""); await lab.locator("#played").selectOption("works"); await press("Tools"); await see("Notice when a game starts"); await shot("63-notice-setting"); await press("This game");
+    await lab.getByRole("button", { name: "Small panel" }).click(); await see("It works: OptiScaler draws this game's picture"); await shot("56-works-small");
+    await lab.locator("#played").selectOption("off"); await press("Change game", false); await press("RV There Yet?", false); await see("The game turned DLSS off again"); await shot("57-off-small");
+  });
   await step("the plugin updates itself through Decky", async () => {
-    await press("This game"); await see("Any Frame Gen 0.1.0-beta.99 is out. You have 0.1.0-beta.4"); await shot("40-update");
+    await press("This game"); await see("Any Frame Gen 0.1.0-beta.99 is out. You have 0.1.0-beta.5"); await shot("40-update");
     await deck.getByRole("button", { name: /^Update/ }).click(); await see(/Downloading/); await shot("41-update-download");
     await see("Update Any Frame Gen"); await shot("42-decky-asks"); await deck.getByRole("dialog").getByRole("button", { name: "Update", exact: true }).click();
   });

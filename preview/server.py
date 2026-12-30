@@ -34,6 +34,7 @@ GAMES = [
     ("870780", "Control Ultimate Edition", {"Control_DX12.exe": "", "nvngx_dlss.dll": ""}),
     ("1716740", "Starfield", {"Starfield.exe": "", "nvngx_dlss.dll": ""}),
     ("2124490", "SILENT HILL 2", {"SHProto-Win64-Shipping.exe": "", "nvngx_dlss.dll": ""}),
+    ("3949040", "RV There Yet?", {"Ride/Binaries/Win64/Ride-Win64-Shipping.exe": "", "Engine/Plugins/DLSS/nvngx_dlss.dll": ""}),
     ("2050650", "Resident Evil 4", {"re4.exe": "", "nvngx_dlss.dll": "", "OptiScaler.ini": "", "dxgi.dll": ""}),
 ]
 # Two games that Decky Framegen had set up before, laid out the way it leaves them.
@@ -127,7 +128,7 @@ def serve(port, real):
     app = plugin.app
     flatpak, real_call = FakeHost(), plugin.mako.call            # this computer's own Flatpak apps are left alone
     flatpak.flatpaks = {"org.DolphinEmu.dolphin-emu": False}
-    plugin.mako.call = lambda method, *a, **k: (flatpak.call if "flatpak" in method else real_call)(method, *a, **k)
+    plugin.mako.call = lambda method, *a, **k: (flatpak.call if "flatpak" in method or method == "get_runtime_status" else real_call)(method, *a, **k)
     hub = app.github if real else SlowGitHub()
     app.github = hub
     for tool in app.tools.values():
@@ -142,12 +143,35 @@ def serve(port, real):
     wait = lambda coroutine: asyncio.run_coroutine_threadsafe(coroutine, loop).result(700)  # noqa: E731
     wait(plugin._main())
 
+    own = deck.steam / "steamapps/compatdata/3949040/pfx/drive_c/users/steamuser/AppData/Local/Ride/Saved/Config/Windows/GameUserSettings.ini"
+    own.parent.mkdir(parents=True)
+    own.write_text("quality=3")
+
+    def play(how):
+        """The games with OptiScaler were played for ten minutes, and it went like this."""
+        made, gone = "[10:00:00.1] [I] Creating new xess upscaler\n", "[%s.1] [I] releasing feature with id 1\n"
+        text = {"works": made, "off": made + gone % "10:00:05" + "[10:10:00.1] [I] bye\n"}.get(how)
+        for appid, record in app.store.records().items():
+            if "optiscaler" not in record["tools"]:
+                continue
+            if how == "works" and "mako" in record["tools"]:
+                flatpak.contexts = [{"role": "frame-generation", "phase": "active", "frame_generation_active": True, "applied": {"multiplier": 2}}]
+            record["applied_at"] -= 1000
+            app.store.save_record(appid, record)
+            deck.add_game(appid, record["name"], played=int(time.time()) - 500)
+            log = Path(record["folder"]) / record["prefs"]["exe_dir"] / "OptiScaler.log"
+            log.unlink(missing_ok=True)
+            if text:
+                log.write_text(text)
+
     def lab(what, value):
         """The preview's own buttons."""
         if what == "open":
             deck.processes.open = {value} if value else set()
         elif what == "updates" and not real:
             hub.versions.update({"optiscaler/OptiScaler": "0.9.5", "lonewolf0622/HelixSR": "3.5.0", PLUGIN: "0.1.0-beta.99"})
+        elif what == "played":
+            play(value)
         elif what == "offline" and not real:
             hub.offline = value
         elif what == "uninstall" and value == "Decky-Framegen":

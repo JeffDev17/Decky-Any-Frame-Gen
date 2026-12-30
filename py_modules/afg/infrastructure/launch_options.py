@@ -17,6 +17,7 @@ _OVERRIDES = re.compile(r"(?<!\S)WINEDLLOVERRIDES=(\"[^\"]*\"|'[^']*'|\S*)")
 class Needs:
     dlls: List[str] = field(default_factory=list)   # DLL names Wine must load from the game folder
     wrapper: str = ""                               # program that starts the game
+    args: List[str] = field(default_factory=list)   # what the game itself is told, such as -dx12
 
 
 @dataclass
@@ -24,6 +25,7 @@ class Added:
     dlls: List[str] = field(default_factory=list)
     wrapper: str = ""
     command: bool = False                           # we had to write %command% ourselves
+    args: List[str] = field(default_factory=list)
 
     def to_dict(self) -> Dict[str, Any]:
         return asdict(self)
@@ -31,7 +33,8 @@ class Added:
     @classmethod
     def from_dict(cls, data: Optional[Dict[str, Any]]) -> "Added":
         data = data or {}
-        return cls(list(data.get("dlls", [])), data.get("wrapper", ""), bool(data.get("command")))
+        return cls(list(data.get("dlls", [])), data.get("wrapper", ""), bool(data.get("command")),
+                   list(data.get("args", [])))
 
 
 # Launchers other plugins put before %command%: decky-lsfg-vk's (~/.lsfg, older ~/lsfg) and Decky Framegen's.
@@ -96,7 +99,7 @@ def _squeeze(text: str) -> str:
 
 def add(options: str, needs: Needs) -> Tuple[str, Added]:
     text, added = _squeeze(options), Added()
-    if not needs.dlls and not needs.wrapper:
+    if not needs.dlls and not needs.wrapper and not needs.args:
         return text, added
     if COMMAND not in text:
         # Without %command% Steam treats the whole text as arguments of the game.
@@ -119,11 +122,18 @@ def add(options: str, needs: Needs) -> Tuple[str, Added]:
         else:
             text = 'WINEDLLOVERRIDES="%s" %s' % (ours, text)
         added.dlls = missing
+    for arg in needs.args:
+        if arg not in text.split(COMMAND, 1)[1].split():
+            text = "%s %s" % (text.rstrip(), arg)
+            added.args.append(arg)
     return text, added
 
 
 def remove(options: str, added: Added) -> str:
     text = _squeeze(options)
+    for arg in added.args:
+        head, command, rest = text.partition(COMMAND)
+        text = head + command + re.sub(r"\s+%s(?!\S)" % re.escape(arg), "", rest, count=1)
     if added.dlls:
         found = _OVERRIDES.search(text)
         if found:
@@ -146,4 +156,5 @@ def present(options: str, added: Added) -> bool:
     """False when our part is gone, for example because the launch options were edited by hand."""
     found = _OVERRIDES.search(options)
     names = _overridden(found.group(1).strip("\"'")) if found else []
-    return all(d.lower() in names for d in added.dlls) and (not added.wrapper or added.wrapper in options)
+    return all(d.lower() in names for d in added.dlls) and \
+        (not added.wrapper or added.wrapper in options) and all(a in options.split() for a in added.args)

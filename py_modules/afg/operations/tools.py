@@ -35,7 +35,7 @@ class ListTools(Operation):
             tools=[self._show(t) for t in self.app.tools.values()],
             plugin={"version": self.app.version, "latest": latest, "url": found.get("notes_url") or PLUGIN_PAGE,
                     "size_mb": found.get("size", 0) // 1000000, "update": newer_plugin(latest, self.app.version)},
-            checked_at=checked.get("at", 0), check_error=checked.get("error", ""))
+            notices=self.app.store.notices(), checked_at=checked.get("at", 0), check_error=checked.get("error", ""))
 
     def _show(self, tool: Tool) -> Dict[str, Any]:
         try:
@@ -48,6 +48,14 @@ class ListTools(Operation):
                     size_mb=tool.size_mb, page="https://github.com/" + tool.repo,
                     games=[{"appid": a, "name": r.get("name", a), "keep": r.get("keep", "steam")} for a, r in records.items()
                            if tool.id in r.get("tools", [])])
+
+
+class SetNotices(Operation):
+    changes_things = True
+
+    def perform(self, on: bool) -> Result:
+        self.app.store.set_notices(on)
+        return Result.success()
 
 
 class CheckUpdates(Operation):

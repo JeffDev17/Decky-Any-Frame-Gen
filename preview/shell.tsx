@@ -14,7 +14,7 @@ const post = async (path: string, args: unknown[]) => {
 };
 
 // ------------------------------------------------------------------ Steam
-const lab = { open: "", view: new URLSearchParams(location.search).get("view") ?? "small", plugin: null as any, routes: {} as Record<string, any>, modals: [] as any[] };
+const lab = { open: "", view: new URLSearchParams(location.search).get("view") ?? "small", plugin: null as any, routes: {} as Record<string, any>, modals: [] as any[], toasts: [] as any[] };
 const redraws = new Set<() => void>();
 const redraw = () => redraws.forEach((f) => f());
 const useRedraw = () => { const [, f] = React.useReducer((n: number) => n + 1, 0); React.useEffect(() => { redraws.add(f); return () => { redraws.delete(f); }; }, []); };
@@ -80,7 +80,7 @@ w.__DECKY_SECRET_INTERNALS_DO_NOT_USE_OR_YOU_WILL_BE_FIRED_deckyLoaderAPIInit = 
   _version: version, call, callable: (route: string) => (...args: unknown[]) => call(route, ...args),
   addEventListener: (e: string, f: any) => { (listeners[e] ??= new Set()).add(f); return f; }, removeEventListener: (e: string, f: any) => listeners[e]?.delete(f),
   routerHook: { addRoute: (r: string, c: any) => { lab.routes[r] = c; }, removeRoute: (r: string) => { delete lab.routes[r]; } },
-  toaster: { toast: (t: any) => console.log("[preview] toast", t.title, t.body) }, openFilePicker: async () => { throw new Error("no files in the preview"); },
+  toaster: { toast: (t: any) => { lab.toasts = [...lab.toasts, t]; redraw(); setTimeout(() => { lab.toasts = lab.toasts.filter((x) => x !== t); redraw(); }, t.duration ?? 5000); return { data: t, dismiss() {} }; } }, openFilePicker: async () => { throw new Error("no files in the preview"); },
   useQuickAccessVisible: () => true,
 }) };
 setInterval(async () => { for (const [name, ...args] of w.demo ? w.demo.events.splice(0) : await (await fetch("/events")).json()) listeners[name]?.forEach((f) => f(...args)); }, 250);
@@ -117,6 +117,7 @@ function Deck() {
     lab.view === "full" && Page && h("div", { id: "route" }, h(Page)),
     lab.view === "small" && h("div", { id: "qam" }, h("div", { className: "rail" }), h("div", { className: "body" }, lab.plugin?.titleView, lab.plugin?.content)),
     h("div", { className: "bar", style: { top: 0 } }, "Steam"), h("div", { className: "bar", style: { bottom: 0 } }, "A Select   B Back"),
+    h("div", { className: "s-toasts" }, lab.toasts.map((t, i) => h("div", { key: i, className: "s-toast", role: "alert", onClick: t.onClick }, t.logo, h("div", null, h("b", null, t.title), h("div", null, t.body))))),
     lab.modals.map((m, i) => h("div", { key: i, className: "s-modal", role: "dialog" }, h("div", null, m.node))));
 }
 const fit = () => {
@@ -134,6 +135,8 @@ function Lab() {
       h("option", { value: "" }, "none"), games.map((g) => h("option", { key: g.appid, value: g.steam || g.appid }, g.name)))),
     h("button", { onClick: () => post("/lab/updates", [true]) }, "Publish tool updates"),
     h("button", { onClick: () => post("/lab/game_update", [true]) }, "Game update breaks files"),
+    h("label", null, "After playing: ", h("select", { id: "played", value: "", onChange: (e: any) => void post("/lab/played", [e.target.value]) },
+      [["", "choose"], ["works", "it worked"], ["off", "game turned it off"], ["missing", "it never loaded"]].map(([v, n]) => h("option", { key: v, value: v }, n)))),
     h("label", null, h("input", { type: "checkbox", checked: offline, onChange: (e: any) => { setOffline(e.target.checked); void post("/lab/offline", [e.target.checked]); } }), " No internet"),
     h("span", null, "Arrows: D-pad, Enter: A, Q/E: L1/R1"));
 }

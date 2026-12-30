@@ -12,7 +12,8 @@ from ..infrastructure.launch_options import Added
 from ..infrastructure.steam import Contents, Game
 from ..result import AfgError, Result
 from ..tools.base import FRAMEGEN, NO, UPSCALER, GameContext, Plan, Support
-from . import changes
+from ..tools.optiscaler import LOG
+from . import changes, checkup
 from .base import Operation
 
 
@@ -62,9 +63,12 @@ class GameOperation(Operation):
 
     def context(self, game: Game, contents: Contents, ours: List[str], choice: str,
                 options: str = "") -> GameContext:
-        prefs = self.app.store.prefs(game.appid)["values"]
-        return GameContext(game, contents, tools.ids(choice), prefs, ours,
-                           launch_options.other_tools(options))
+        prefs, record = self.app.store.prefs(game.appid)["values"], self.app.store.record(game.appid)
+        ctx = GameContext(game, contents, tools.ids(choice), prefs, ours, launch_options.other_tools(options),
+                          loaded_as=(record or {}).get("prefs", {}).get("proxy", ""))
+        if game.source == "steam":
+            ctx.known = self.app.known.about(game.name, contents.programs.get(ctx.exe_dir, []))
+        return ctx
 
     def support(self, ctx: GameContext) -> Support:
         """The weakest answer among the tools of a choice."""
@@ -140,6 +144,9 @@ class ShowGame(GameOperation):
         if status == "active" and options is not None and \
                 not launch_options.present(options, Added.from_dict((record or {}).get("launch"))):
             status = "pending"                      # someone edited the launch options
+        plain = self.context(game, contents, ours, "")
+        if status == "active" and "optiscaler" in record["tools"] and plain.known.patch and not record["prefs"].get("patcher"):
+            status = "pending"                      # set up before the plugin knew about this game's fix
         settings = {}
         for tool in self.app.tools.values():
             settings[tool.id] = [
@@ -150,9 +157,15 @@ class ShowGame(GameOperation):
             appid=game.appid, name=game.name, source=game.source, detail=game.detail, steam=game.steam, keep=game.keep,
             notes=self._notes(game), setup=setup_of(record), status=status,
             features=contents.features, anticheat=contents.anticheat, folders=contents.exe_dirs,
-            folder=self.context(game, contents, ours, "").exe_dir, options=offered, settings=settings,
+            folder=plain.exe_dir, engine=contents.engine, known=self._known(plain),
+            check=checkup.look(self.app, plain, record if status == "active" else None).to_dict(), options=offered, settings=settings,
             hint=(record or {}).get("hint", ""), other=self._other(game, contents, options or "", record),
             running=game.steam in self.app.processes.running_apps())
+
+    @staticmethod
+    def _known(ctx: GameContext) -> Dict[str, Any]:
+        known = ctx.known
+        return {"listed": known.listed, "fails": known.fails, "inputs": known.inputs, "patch": known.patch, "page": known.page}
 
     @staticmethod
     def _notes(game: Game) -> List[str]:
@@ -206,7 +219,7 @@ class ApplySetup(GameOperation):
         for tool_id in used:
             if not self.app.tools[tool_id].status().installed:
                 self._install(tool_id)
-            self.app.tools[tool_id].prepare(game, self._report(tool_id))
+            self.app.tools[tool_id].prepare(ctx, self._report(tool_id))
 
         prefs = self.app.store.prefs(appid)
         if old:
@@ -253,6 +266,76 @@ class ApplySetup(GameOperation):
         self.app.tools[tool_id].install(self._report(tool_id))
 
 
+class WatchGame(GameOperation):
+    """For the notices while a game starts: what it should be using, and what is really running.
+    `since` is when it opened, so an older log is not taken for this time's."""
+
+    def perform(self, appid: str, since: float) -> Result:
+        record = self.app.store.record(appid)
+        if not record:
+            return Result.success(tools=[], status="none", setup=setup_of(None))
+        game = self.find(appid)
+        versions = {t.id: t.status().version for t in self.app.tools.values()}
+        found = []
+        for tool_id in record["tools"]:
+            tool = self.app.tools[tool_id]
+            if tool_id == "optiscaler":
+                contents, ours = self.look(game, record)
+                now = checkup.upscaler_now(self.context(game, contents, ours, ""), record, since)
+            else:
+                now = tool.live()
+            if now:
+                found.append({"id": tool_id, "name": tool.name, "state": now[0], "text": now[1]})
+        return Result.success(tools=found, setup=setup_of(record), name=game.name,
+                              status=self.status(record, versions, self.app.store.prefs(appid)))
+
+
+class FixGame(ApplySetup):
+    """The next step the check after playing offers. Answers like ApplySetup."""
+
+    def perform(self, appid: str, fix: str, options: str) -> Result:
+        game, record = self.find(appid), self.app.store.record(appid)
+        self.closed(game.steam)
+        if not record:
+            raise AfgError("bad_choice", "This game has no setup.")
+        if fix == "way":
+            return self._other_way(appid, record, options)
+        own = self.app.library.steam.own_options(appid)
+        if own is None or fix not in ("options", "back"):
+            raise AfgError("no_file", "The game's own options were not found.")
+        kept = checkup.saved(own)
+        if fix == "back":
+            if not kept.exists():
+                raise AfgError("no_file", "There is no copy of the game's own options.")
+            kept.replace(own)
+        elif own.exists() and not kept.exists():
+            own.replace(kept)
+        self._forget_last_play(game, record)
+        return Result.success()
+
+    def _other_way(self, appid: str, record: Dict[str, Any], options: str) -> Result:
+        before, prefs = self.app.store.prefs(appid), self.app.store.prefs(appid)
+        tried = [t for t in prefs["values"].get("tried", "").split(",") if t]
+        prefs["values"]["tried"] = ",".join(dict.fromkeys([*tried, record["prefs"].get("proxy", "")]))
+        self.app.store.save_prefs(appid, prefs)
+        try:
+            result = super().perform(appid, record["setup"][UPSCALER], record["setup"][FRAMEGEN], options)
+        except Exception:
+            self.app.store.save_prefs(appid, before)
+            raise
+        if not result.ok:
+            self.app.store.save_prefs(appid, before)
+        return result
+
+    def _forget_last_play(self, game: Game, record: Dict[str, Any]) -> None:
+        """So the next look is about the next time it is played."""
+        log = game.folder / record["prefs"].get("exe_dir", ".") / LOG
+        if log.exists():
+            log.unlink()
+        record["applied_at"] = int(time.time())
+        self.app.store.save_record(game.appid, record)
+
+
 class RestoreGame(GameOperation):
     changes_things = True
 
@@ -265,6 +348,7 @@ class RestoreGame(GameOperation):
         options = self.kept(game, options)
         prefs = self.app.store.prefs(appid)
         prefs["ini"].update(changes.tuned(record))
+        prefs["values"].pop("tried", None)
         self.app.store.save_prefs(appid, prefs)
         clean = launch_options.remove(options, Added.from_dict(record.get("launch")))
         left = changes.restore(self.app.store, appid, record)

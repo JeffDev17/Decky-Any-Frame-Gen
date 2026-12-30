@@ -9,6 +9,7 @@ from .infrastructure import files
 
 class Store:
     def __init__(self, root: Path):
+        self.root = root
         self.games_dir = root / "games"
         self.prefs_dir = root / "prefs"
 
@@ -31,6 +32,13 @@ class Store:
             if record:
                 out[path.stem] = record
         return out
+
+    def notices(self) -> bool:
+        """Whether a notice shows when a game starts."""
+        return bool(files.read_json(self.root / "plugin.json", {}).get("notices", True))
+
+    def set_notices(self, on: bool) -> None:
+        files.write_json(self.root / "plugin.json", {"notices": bool(on)})
 
     def using(self, tool: str) -> List[str]:
         return [a for a, r in self.records().items() if tool in r.get("tools", [])]

@@ -21,7 +21,12 @@ export interface Option { id: string; tools: string[]; level: "ok" | "maybe" | "
 export interface Setting {
   key: string; label: string; help: string; group: string; value: string; options: { value: string; name: string }[];
 }
+/** What the base of games says about one. */
+export interface Known { listed: boolean; fails: boolean; inputs: string[]; patch: boolean; page: string }
+/** Whether the setup worked the last time the game was played, and the one step that may help. */
+export interface Check { state: "" | "waiting" | "working" | "off" | "idle" | "missing"; text: string; fix: string; label: string; about: string }
 export interface GameDetail extends GameRow {
+  engine: string; known: Known; check: Check;
   notes: string[]; other: { found: boolean; who: string; can: boolean };
   features: string[]; anticheat: boolean; folder: string; folders: string[]; hint: string; running: boolean;
   options: Record<Kind, Option[]>; settings: Record<string, Setting[]>;
@@ -37,7 +42,7 @@ export const hideOthers = callable<[], Result<object>>("hide_others");
 export const takeOver = callable<[string, string], Result<{ launch_options: string; setup: Setup; verify: boolean }>>("take_over");
 export const giveBack = callable<[string], Result<object>>("give_back");
 export const settle = callable<[string], Result<object>>("settle");
-export const listTools = callable<[], Result<{ tools: Tool[]; plugin: PluginInfo; checked_at: number; check_error: string }>>("list_tools");
+export const listTools = callable<[], Result<{ tools: Tool[]; plugin: PluginInfo; notices: boolean; checked_at: number; check_error: string }>>("list_tools");
 export const checkUpdates = callable<[boolean], Result<{ checked: boolean }>>("check_updates");
 export const fetchUpdate = callable<[], Result<{ file: string; name: string; version: string; sha256: string }>>("fetch_update");
 export const installTool = callable<[string], Result<{ version: string; updated: string[]; waiting: string[]; failed: string[] }>>("install_tool");
@@ -45,5 +50,10 @@ export const removeTool = callable<[string], Result<object>>("remove_tool");
 export const listGames = callable<[], Result<{ games: GameRow[]; running: string[]; sources: Source[] }>>("list_games");
 export const showGame = callable<[string, string | null], Result<GameDetail>>("show_game");
 export const applySetup = callable<[string, string, string, string], Result<{ launch_options?: string; hint?: string }>>("apply_setup");
+export const fixGame = callable<[string, string, string], Result<{ launch_options?: string }>>("fix_game");
+/** What a starting game should use, and what is really running in it. */
+export interface Watch { name?: string; setup: Setup; status: GameStatus; tools: { id: string; name: string; state: "on" | "ready" | "dropped" | "off"; text: string }[] }
+export const watchGame = callable<[string, number], Result<Watch>>("watch_game");
+export const setNotices = callable<[boolean], Result<object>>("set_notices");
 export const restoreGame = callable<[string, string], Result<{ launch_options?: string; left: string[] }>>("restore_game");
 export const setSetting = callable<[string, string, string, string], Result<{ apply: boolean }>>("set_setting");

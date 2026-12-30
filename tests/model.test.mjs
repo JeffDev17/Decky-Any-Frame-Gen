@@ -9,7 +9,7 @@ const m = await import("data:text/javascript;base64," + Buffer.from(out.outputFi
 const tool = (id, name, kind, more) => ({ id, name, kind, size_mb: 10, installed: true, version: "1.0", latest: "1.0", update: false, notice: "", games: [], ...more });
 const tools = [tool("optiscaler", "OptiScaler", "upscaler"), tool("mako", "MAKO", "framegen"), tool("helixsr", "HelixSR", "upscaler", { installed: false })];
 const o = (id, level = "ok", reason = "") => ({ id, tools: id === "none" ? [] : id.split("+"), level, reason });
-const game = (more) => ({ appid: "1", name: "G", status: "none", hint: "", setup: { upscaler: "none", framegen: "none" }, features: [], settings: {},
+const game = (more) => ({ appid: "1", name: "G", status: "none", hint: "", source: "steam", engine: "", anticheat: false, check: { state: "" }, known: { listed: false, fails: false, inputs: [], patch: false }, setup: { upscaler: "none", framegen: "none" }, features: [], settings: {},
   options: { upscaler: [o("none"), o("optiscaler"), o("optiscaler+helixsr"), o("helixsr", "no", "Needs FSR 3.1")], framegen: [o("none"), o("mako")] }, ...more });
 const both = { upscaler: "optiscaler+helixsr", framegen: "mako" }, plain = { upscaler: "none", framegen: "none" };
 
@@ -63,4 +63,35 @@ test("games from other launchers", () => {
   assert.equal(m.sourceLine(from("heroic", "Heroic", 0, "Set it there")).sign, "wait");
   assert.deepEqual(m.kindsOf(game({ source: "steam" })), ["upscaler", "framegen"]);
   assert.deepEqual(m.kindsOf(game({ source: "emudeck" })), ["framegen"]);
+});
+test("what is known, found and checked", () => {
+  const known = (more) => ({ known: { listed: false, fails: false, inputs: [], patch: false, ...more } });
+  assert.equal(m.knownLine(game()), null);
+  assert.equal(m.knownLine(game(known({ listed: true, inputs: ["DLSS", "XeSS"] }))).text, "Known to work with OptiScaler, through DLSS, XeSS");
+  assert.equal(m.knownLine(game(known({ listed: true, fails: true }))).sign, "wait");
+  assert.equal(m.knownLine(game({ ...known({ listed: true }), source: "emudeck" })), null);
+  assert.equal(m.foundText(game({ engine: "Unity", features: ["dlss", "fsr2"] })), "Unity. Found in the game: DLSS, FSR 2");
+  assert.equal(m.checkLine(game()), null);
+  assert.equal(m.checkLine(game({ check: { state: "working", text: "It works" } })).sign, "ok");
+});
+test("set it up for me takes only what fits", () => {
+  assert.deepEqual(m.bestSetup(game()), { upscaler: "optiscaler", framegen: "mako" });
+  assert.equal(m.bestSetup(game({ status: "active" })), null);
+  assert.equal(m.bestSetup(game({ other: { found: true } })), null);
+  const unsure = { upscaler: [o("none"), o("optiscaler", "maybe", "may do nothing")], framegen: [o("none"), o("mako")] };
+  assert.deepEqual(m.bestSetup(game({ options: unsure })), { upscaler: "none", framegen: "mako" });
+  assert.equal(m.bestSetup(game({ options: { upscaler: [o("none")], framegen: [o("none"), o("mako", "no", "x")] } })), null);
+});
+test("notices while a game starts", () => {
+  const w = (opti, mako, status = "active") => ({ name: "G", status, setup: { upscaler: "optiscaler", framegen: "mako" }, tools: [
+    { id: "optiscaler", name: "OptiScaler", state: opti, text: opti === "on" ? "" : "Opti " + opti }, { id: "mako", name: "MAKO", state: mako, text: mako === "on" ? "2x" : "Mako " + mako }] });
+  /** Runs a session: [seconds, watch] looks, and gives back what was said. */
+  const say = (looks) => { let told = {}, news; const out = []; for (const [at, seen] of looks) { [news, told] = m.launchNews(seen, at, told, tools); if (news) out.push((news.good ? "+" : "-") + news.body); } return out; };
+  assert.deepEqual(say([[0, w("off", "off")], [5, w("ready", "on")], [30, w("on", "on")], [40, w("on", "on")]]), ["+Starting with OptiScaler + MAKO", "+OptiScaler ✓   MAKO ✓ 2x"]);
+  assert.deepEqual(say([[0, w("off", "off")], [89, w("on", "off")], [91, w("on", "off")], [99, w("on", "off")]]), ["+Starting with OptiScaler + MAKO", "-Mako off"]);
+  assert.deepEqual(say([[0, w("off", "off")], [95, w("ready", "on")], [300, w("on", "on")]]), ["+Starting with OptiScaler + MAKO", "+Opti ready", "+OptiScaler ✓   MAKO ✓ 2x"]);
+  assert.deepEqual(say([[0, w("off", "off")], [9, w("on", "on")], [20, w("dropped", "on")], [22, w("on", "on")], [30, w("dropped", "on")], [33, w("dropped", "on")], [36, w("dropped", "on")]]),
+    ["+Starting with OptiScaler + MAKO", "+OptiScaler ✓   MAKO ✓ 2x", "-Opti dropped"]);
+  assert.deepEqual(say([[0, w("off", "off", "damaged")], [95, w("off", "off", "damaged")]]).length, 1);
+  assert.deepEqual(say([[0, { setup: plain, status: "none", tools: [] }]]), []);
 });

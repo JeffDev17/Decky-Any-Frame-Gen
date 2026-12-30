@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import time
 from pathlib import Path
-from typing import Any, Dict, Optional
+from typing import Any, Dict, Optional, Tuple
 
 from ...infrastructure import files
 from ...infrastructure.github import GitHub, is_newer
@@ -118,7 +118,8 @@ class Mako(Tool):
             raise AfgError("mako", answer.get("error") or answer.get("message") or "MAKO could not finish.")
         return answer
 
-    def prepare(self, game: Game, report: Report) -> None:
+    def prepare(self, ctx: GameContext, report: Report) -> None:
+        game = ctx.game
         if not game.flatpak:
             return
         report("preparing", 0, 0)
@@ -135,6 +136,20 @@ class Mako(Tool):
         self._ask("set_flatpak_app_override", game.flatpak)
         allowed = files.read_json(self._allowed, [])
         files.write_json(self._allowed, sorted(set(allowed) | {game.flatpak}))
+
+    def live(self) -> Optional[Tuple[str, str]]:
+        """From the status MAKO's renderer keeps while it is inside a game."""
+        answer = self.host.call("get_runtime_status")
+        if not answer.get("success"):
+            return None
+        found = [c for c in answer.get("contexts", []) if c.get("role") == "frame-generation"]
+        active = next((c for c in found if c.get("frame_generation_active")), None)
+        if active:
+            applied = active.get("applied", {})
+            return "on", "adaptive" if applied.get("adaptive") else "%sx" % applied.get("multiplier", "")
+        if any(c.get("phase") != "failed" for c in found):
+            return "ready", "MAKO is loaded, but its frame generation is off"
+        return "off", "MAKO did not load" if not found else "MAKO could not start"
 
     def release(self, flatpak: str) -> None:
         allowed = files.read_json(self._allowed, [])

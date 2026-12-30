@@ -20,6 +20,8 @@ _FEATURES = {
     "nvngx_dlss.dll": "dlss", "sl.dlss.dll": "dlss", "nvngx_dlssg.dll": "dlssg",
     "amd_fidelityfx_upscaler_dx12.dll": "fsr31", "amd_fidelityfx_dx12.dll": "fsr31", "amd_fidelityfx_vk.dll": "fsr31",
     "libxess.dll": "xess", "libxess_dx11.dll": "xess",
+    "ffx_fsr2_api_x64.dll": "fsr2", "ffx_fsr2_api_dx12_x64.dll": "fsr2",
+    "ffx_fsr3upscaler_x64.dll": "fsr3", "amd_fidelityfx_loader_dx12.dll": "fsr31",
 }
 
 # Files that only exist where someone installed these tools.
@@ -70,6 +72,7 @@ class Game:
     blocked: str = ""           # why MAKO can't start from here
     unsure: str = ""            # why it might not work
     hint: str = ""              # what to choose inside the game
+    played: int = 0             # when Steam last started it
 
     def __post_init__(self) -> None:
         if not self.steam and self.keep != "own":
@@ -85,6 +88,8 @@ class Contents:
     anticheat: bool = False
     foreign: List[str] = field(default_factory=list)      # tools in there that we did not place
     places: List[str] = field(default_factory=list)       # the folders they are in
+    programs: Dict[str, List[str]] = field(default_factory=dict)    # programs per folder, the likely game first
+    engine: str = ""                                      # "Unreal Engine" or "Unity", when it shows
 
     @property
     def windows(self) -> bool:
@@ -122,8 +127,19 @@ class SteamLibrary:
                 appid, name, folder = app.get("appid", ""), app.get("name", ""), app.get("installdir", "")
                 path = root / "steamapps/common" / folder
                 if appid.isdigit() and folder and not _NOT_GAMES.match(name) and path.is_dir():
-                    found.setdefault(appid, Game(appid, name or folder, path, app.get("buildid", "")))
+                    found.setdefault(appid, Game(appid, name or folder, path, app.get("buildid", ""),
+                                                 played=int(app.get("lastplayed") or 0)))
         return sorted(found.values(), key=lambda g: g.name.lower())
+
+    def own_options(self, appid: str) -> Optional[Path]:
+        """The file where an Unreal game keeps the options of its own menu, inside its Proton folder."""
+        for root in self._roots():
+            local = root / "steamapps/compatdata" / appid / "pfx/drive_c/users/steamuser/AppData/Local"
+            found = [p for place in ("Windows", "WindowsNoEditor", "WindowsClient")
+                     for name in ("", ".afg-saved") for p in local.glob("*/Saved/Config/%s/GameUserSettings.ini%s" % (place, name))]
+            if found:
+                return found[0].with_name("GameUserSettings.ini")
+        return None
 
     def game(self, appid: str) -> Optional[Game]:
         return next((g for g in self.games() if g.appid == str(appid)), None)
@@ -134,7 +150,7 @@ def inspect(folder: Path, ignore: Iterable[str] = (), max_depth: int = 7) -> Con
     places: List[str] = []
     features, fsr_files, foreign, anticheat = set(), [], set(), False
     ignored = {p.lower() for p in ignore}
-    base = str(folder)
+    base, engine = str(folder), ""
     for current, dirs, names in os.walk(base):
         rel = os.path.relpath(current, base)
         depth = 0 if rel == "." else rel.count(os.sep) + 1
@@ -147,6 +163,10 @@ def inspect(folder: Path, ignore: Iterable[str] = (), max_depth: int = 7) -> Con
             if path.lower() in ignored:
                 continue
             anticheat = anticheat or any(a in low for a in _ANTICHEAT)
+            if low == "unityplayer.dll":
+                engine = "Unity"
+            elif re.search(r"-(win64|wingdk)-shipping\.exe$", low):
+                engine = "Unreal Engine"
             found = _marks(low)
             foreign.update(found)
             if found and rel not in places:
@@ -156,12 +176,14 @@ def inspect(folder: Path, ignore: Iterable[str] = (), max_depth: int = 7) -> Con
                 if low == "amd_fidelityfx_upscaler_dx12.dll":
                     fsr_files.append(path)
             if low.endswith(".exe") and not _NOT_THE_GAME.search(low):
-                exes.append((_rank(rel, low), _size(os.path.join(current, name)), rel))
+                exes.append((_rank(rel, low), _size(os.path.join(current, name)), rel, name))
     ordered: List[str] = []
-    for _, _, rel in sorted(exes, key=lambda e: (-e[0], -e[1], len(e[2]))):
+    programs: Dict[str, List[str]] = {}
+    for _, _, rel, name in sorted(exes, key=lambda e: (-e[0], -e[1], len(e[2]))):
+        programs.setdefault(rel, []).append(name)
         if rel not in ordered:
             ordered.append(rel)
-    return Contents(ordered[:6], sorted(features), sorted(fsr_files), anticheat, sorted(foreign), places)
+    return Contents(ordered[:6], sorted(features), sorted(fsr_files), anticheat, sorted(foreign), places, programs, engine)
 
 
 def _rank(rel: str, exe: str) -> int:

@@ -19,6 +19,8 @@
 - **Easy updates.** Each tool shows *up to date* or *update available*. One tap updates the tool and the closed games that use it.
 - **Two views.** A small panel to use while playing, and a full screen with every option. L1 and R1 change tabs.
 - **More than Steam's own games.** Emulator games from EmuDeck, recomps from RecompLauncher and other non-Steam games are listed too, and can use MAKO.
+- **Knows the games.** A built-in list of over 600 games says what works and what to turn on inside each one. For the rest, the plugin reads the game's files and decides from those. "Set it up for me" picks and applies the best setup.
+- **Tells you if it worked.** A notice when a game starts says which tools are really running. If one is not, the game's page offers the next thing to try as a button.
 - **Updates itself.** When a new version is out, the plugin shows it, downloads and checks it, and Decky asks before installing.
 - **MAKO's own panel, built in.** Unchanged, with all of its controls.
 
@@ -59,6 +61,15 @@ These games can use MAKO. OptiScaler and HelixSR stay limited to games installed
 | Other non-Steam games | Steam's list | The game's launch options in Steam |
 
 MAKO needs Vulkan, so choose it in the emulator's or game's graphics settings. This part was tested on a pretend Deck, not yet with every emulator.
+
+## How it decides
+
+1. **The list.** `known_games.json` comes from the [OptiScaler wiki](https://github.com/optiscaler/OptiScaler/wiki/Compatibility-List) and [OptiPatcher](https://github.com/optiscaler/OptiPatcher): which upscalers work, which file name to load as, and which launch argument a game needs.
+2. **The files.** It finds the real program, the engine, the upscalers that come with the game and which system files the program loads.
+3. **OptiPatcher.** For games it has a fix for, it is downloaded and added by itself.
+4. **After playing.** OptiScaler's log and MAKO's live status say whether they ran. If OptiScaler never loaded, the plugin offers to load it another way. If the game turned its upscaler off, it can reset the game's own options and keeps a copy.
+
+This was tested on a pretend Deck. OptiScaler's log is read as version 0.9.4 writes it.
 
 ## Install
 
@@ -127,6 +138,7 @@ py_modules/afg/
   operations/              what the user can do; each answers with a Result
   tools/base.py            the contract every tool follows
   tools/<tool>/            one folder per tool
+  known.py                 the list of games, rebuilt with scripts/known-games.py
   launchers/               where games come from: one class per launcher
   infrastructure/          GitHub, Steam library, launch options, archives
 src/                       screens (React); model.ts holds the rules, state.ts the actions

@@ -3,7 +3,7 @@ import { useMemo, useState } from "react";
 import mako from "upstream:mako";
 import type { Setting, Tool } from "../backend";
 import { ago, choiceWith, iconOf, sourceLine, toolHere, toolsOf, versionLine } from "../model";
-import { change, check, draft, draftOf, game, install, remove, set, updateAll, updatePlugin, useApp } from "../state";
+import { change, check, draft, draftOf, game, install, remove, set, setNotices, updateAll, updatePlugin, useApp } from "../state";
 import { Button, Icon, Note, Progress, Row, TabRow } from "../ui/parts";
 import { Nothing } from "./game";
 import { OthersList } from "./others";
@@ -42,6 +42,19 @@ export function PluginUpdate() {
   );
 }
 
+/** The notice when a game starts. */
+function Notices() {
+  const on = useApp().notices_on;
+  return (
+    <div className="afg-card afg-setting">
+      <div className="afg-grow"><b>Notice when a game starts</b><br /><span className="afg-dim">Says which tools are running, and when one is not.</span></div>
+      <Focusable className="afg-segs" flow-children="horizontal">
+        {[true, false].map((v) => <Button key={String(v)} look="seg" pressed={v === on} onClick={() => void setNotices(v)}>{v ? "On" : "Off"}</Button>)}
+      </Focusable>
+    </div>
+  );
+}
+
 /** Emulators, recomps and other stores on this Deck. */
 function Launchers() {
   const found = useApp().sources.filter((x) => x.id !== "steam");
@@ -66,6 +79,7 @@ export function ToolsSmall({ go }: { go: (tab: string) => void }) {
     <>
       <PluginUpdate />
       <Updates />
+      <Notices />
       <Launchers />
       <OthersList />
       {s.tools.map((t) => {
@@ -100,6 +114,7 @@ export function ToolsFull() {
     <div className="afg-col" style={{ gap: 10 }}>
       <PluginUpdate />
       <Updates />
+      <Notices />
       <Launchers />
       <OthersList />
       {s.tools.map((t) => {

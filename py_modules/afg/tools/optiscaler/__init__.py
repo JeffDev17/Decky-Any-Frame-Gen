@@ -1,15 +1,23 @@
 """OptiScaler: replaces a game's upscaler. https://github.com/optiscaler/OptiScaler"""
 from __future__ import annotations
 
-from typing import Optional
+import logging
+import shutil
+from typing import List, Optional
 
-from ..base import (MAYBE, NO, DownloadedTool, FileChange, GameContext, Plan, Setting, Support,
+from ...infrastructure import files, pe
+from ...infrastructure.github import Release
+from ...result import AfgError
+from ..base import (MAYBE, NO, DownloadedTool, FileChange, GameContext, Plan, Report, Setting, Support,
                     added_elsewhere, anticheat_or_native)
 
 ON_OFF = [("auto", "Off"), ("true", "On")]
 PROXIES = ("dxgi", "winmm", "version", "dbghelp", "wininet", "winhttp")
 INI = "OptiScaler.ini"
 NOT_NEEDED = (".sh", ".bat", ".txt")
+LOG = "OptiScaler.log"
+PATCHER, PATCHER_REPO = "OptiPatcher.asi", "optiscaler/OptiPatcher"
+logger = logging.getLogger("afg")
 
 
 class OptiScaler(DownloadedTool):
@@ -34,10 +42,10 @@ class OptiScaler(DownloadedTool):
                 ("Sharpness", "Sharpness"), "Picture"),
         Setting("fps", "FPS overlay", "OptiScaler's own counter, to check that it is running.",
                 ON_OFF, "auto", ("Menu", "ShowFps"), "Picture"),
-        Setting("proxy", "Load as", "If the game doesn't start, try the next one.",
+        Setting("proxy", "Load as", "Automatic picks what this game loads. Change it only if you know which one it needs.",
                 [("", "Automatic")] + [(p, p) for p in PROXIES], "", None, "Loading"),
-        Setting("log", "Log file", "Writes OptiScaler.log next to the game. For finding problems.",
-                ON_OFF, "auto", ("Log", "LogToFile"), "Loading"),
+        Setting("log", "Log file", "Lets this plugin tell whether it worked after you play.",
+                ON_OFF, "true", ("Log", "LogToFile"), "Loading"),
     )
 
     def pick(self, name: str) -> Optional[str]:
@@ -50,15 +58,57 @@ class OptiScaler(DownloadedTool):
             return blocked
         if not self._proxy(ctx):
             return Support(NO, "Every file name OptiScaler can load as is taken")
-        if not ctx.contents.features:
+        if ctx.known.fails:
+            return Support(MAYBE, "Others report that it doesn't work in this game")
+        if not ctx.contents.features and not ctx.known.listed and not ctx.known.patch:
             return Support(MAYBE, "No DLSS, FSR 3.1 or XeSS found. It may do nothing here")
         return Support()
 
     @staticmethod
-    def _proxy(ctx: GameContext) -> str:
+    def ways(ctx: GameContext) -> List[str]:
+        """The names OptiScaler can load as here, best first, without those that already failed."""
         chosen = ctx.prefs.get("proxy", "")
-        order = (chosen,) if chosen in PROXIES else PROXIES
-        return next((p for p in order if not ctx.has_foreign(p + ".dll")), "")
+        if chosen in PROXIES:
+            order = [chosen]
+        else:
+            asked = pe.imports(ctx.program) if ctx.program else []
+            draws = any(d in asked for d in ("dxgi.dll", "d3d11.dll", "d3d12.dll"))
+            first = [p for p in PROXIES if p + ".dll" in asked]
+            order = [ctx.loaded_as, ctx.known.load_as, "dxgi" if draws or not first else "", *first, *PROXIES]
+        failed = ctx.prefs.get("tried", "").split(",")
+        free = [p for p in dict.fromkeys(order) if p in PROXIES and not ctx.has_foreign(p + ".dll")]
+        return [p for p in free if p not in failed or p == chosen]
+
+    def _proxy(self, ctx: GameContext) -> str:
+        return next(iter(self.ways(ctx)), "")
+
+    @property
+    def _patcher(self):
+        return self.root / "patcher" / PATCHER
+
+    def prepare(self, ctx: GameContext, report: Report) -> None:
+        """Fetches OptiPatcher for the games it has a fix for. Without internet the game goes on without it."""
+        if not ctx.known.patch:
+            return
+        known = files.read_json(self._patcher.with_name("release.json"), None)
+        try:
+            latest = self.github.latest(PATCHER_REPO, r"optipatcher\S*\.asi").to_dict()
+            if self._patcher.is_file() and latest == known:
+                return
+            report("downloading", 0, 0)
+            self.github.download(Release(**latest), self._patcher)
+            files.write_json(self._patcher.with_name("release.json"), latest)
+        except AfgError as error:
+            logger.warning("OptiPatcher: %s", error.message)
+
+    def patched(self) -> str:
+        """The OptiPatcher version at hand, "" when there is none."""
+        info = files.read_json(self._patcher.with_name("release.json"), {})
+        return info.get("version", "") if self._patcher.is_file() else ""
+
+    def remove(self) -> None:
+        super().remove()
+        shutil.rmtree(self._patcher.parent, ignore_errors=True)
 
     def contribute(self, plan: Plan, ctx: GameContext) -> None:
         proxy = self._proxy(ctx)
@@ -70,6 +120,14 @@ class OptiScaler(DownloadedTool):
         plan.ini_file = ctx.path(INI)
         plan.ini.append(("Menu", "UseHQFont", "false"))     # its large font can break the menu under Proton
         plan.needs.dlls.append(proxy)
-        plan.leftovers += [ctx.path(n) for n in ("OptiScaler.log", "fakenvapi.log", "dlssg_to_fsr3.log")]
+        plan.leftovers += [ctx.path(n) for n in (LOG, "fakenvapi.log", "dlssg_to_fsr3.log")]
+        # Its short log is how the plugin knows afterwards whether it worked.
+        plan.ini += [("Log", "LogToFile", "true"), ("Log", "LogLevel", "2")]
+        plan.needs.args += [ctx.known.args] if ctx.known.args else []
         plan.prefs["proxy"] = proxy
-        plan.hint = "In the game, choose DLSS, or FSR if there is no DLSS"
+        plan.prefs["patcher"] = self.patched() if ctx.known.patch else ""
+        if plan.prefs["patcher"]:
+            plan.files.append(FileChange(self._patcher, ctx.path("plugins/" + PATCHER)))
+            plan.ini.append(("Plugins", "LoadAsiPlugins", "true"))
+        plan.hint = "In the game, turn on %s" % ctx.known.inputs[0] if ctx.known.inputs else \
+            "In the game, choose DLSS, or FSR if there is no DLSS"

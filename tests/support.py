@@ -17,13 +17,13 @@ from afg.operations import games, tools  # noqa: E402
 from afg.result import AfgError  # noqa: E402
 
 INI = "; note\r\n[Upscalers]\r\nDx12Upscaler=auto\r\n\r\n[FSR]\r\nUpscalerIndex=auto\r\nFsr4ForceEnableInt8=auto\r\n" \
-      "\r\n[Menu]\r\nUseHQFont=auto\r\nShowFps=auto\r\n\r\n[Log]\r\nLogToFile=auto\r\n"
+      "\r\n[Menu]\r\nUseHQFont=auto\r\nShowFps=auto\r\n\r\n[Log]\r\nLogToFile=auto\r\nLogLevel=auto\r\n\r\n[Plugins]\r\nLoadAsiPlugins=auto\r\n"
 UPSCALER = "amd_fidelityfx_upscaler_dx12.dll"
 
 
 class FakeGitHub:
     def __init__(self):
-        self.versions = {"optiscaler/OptiScaler": "0.9.4", "lonewolf0622/HelixSR": "3.4.1", "eugeniosegala/MAKO": "5.9.0"}
+        self.versions = {"optiscaler/OptiScaler": "0.9.4", "lonewolf0622/HelixSR": "3.4.1", "eugeniosegala/MAKO": "5.9.0", "optiscaler/OptiPatcher": "0.45"}
         self.offline = self.broken = False
 
     def latest(self, repo, asset, early=False):
@@ -37,6 +37,9 @@ class FakeGitHub:
         if self.offline:
             raise AfgError("offline", "The download failed.")
         v = release.version
+        if "OptiPatcher" in release.url:
+            target.parent.mkdir(parents=True, exist_ok=True)
+            return target.write_text("patch " + v)
         content = {"readme.txt": "x"} if self.broken else {
             "HelixSR-3/HLX-FSR4/" + UPSCALER: "helix " + v, "HelixSR-3/LICENSE": "free", "HelixSR-3/setup/a.py": "no",
         } if "HelixSR" in release.url else {
@@ -55,6 +58,7 @@ class FakeHost:
     def __init__(self):
         self.installed, self.calls = False, []
         self.engine, self.old = "5.9.0", False
+        self.contexts = []
         self.flatpaks, self.extensions = {}, set()      # app -> prepared
 
     def call(self, method, *args, timeout=0):
@@ -63,6 +67,8 @@ class FakeHost:
             return {"installed": self.installed, "installed_engine_version": self.engine if self.installed else None,
                     "expected_engine_version": "5.9.0", "engine_update_required": self.old,
                     "host_architecture_supported": True}
+        if method == "get_runtime_status":
+            return {"success": True, "contexts": self.contexts}
         if method == "get_flatpak_apps":
             return {"success": True, "apps": [{"app_id": a, "app_name": a, "runtime_version": "25.08",
                     "has_filesystem_override": on, "has_required_env_override": on} for a, on in self.flatpaks.items()]}
@@ -121,7 +127,7 @@ class DeckCase(unittest.TestCase):
         self.app = App(Paths(self.home, self.home / "settings", self.home / "data", plugin), self.host, logger,
                        lambda *a: self.events.append(a), self.github, self.processes)
 
-    def add_game(self, appid, name, **contents):
+    def add_game(self, appid, name, played=0, **contents):
         """contents: files={path: text}"""
         folder = self.steam / "steamapps/common" / name
         for path, text in contents.get("files", {}).items():
@@ -129,7 +135,7 @@ class DeckCase(unittest.TestCase):
             (folder / path).write_text(text)
         folder.mkdir(exist_ok=True)
         (self.steam / ("steamapps/appmanifest_%s.acf" % appid)).write_text(
-            '"AppState"\n{\n "appid" "%s"\n "name" "%s"\n "installdir" "%s"\n "buildid" "1"\n}' % (appid, name, name))
+            '"AppState"\n{\n "appid" "%s"\n "name" "%s"\n "installdir" "%s"\n "buildid" "1"\n "LastPlayed" "%d"\n}' % (appid, name, name, played))
         return folder
 
     def add_shortcuts(self, *shortcuts):

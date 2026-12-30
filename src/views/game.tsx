@@ -1,7 +1,7 @@
 import { Focusable } from "@decky/ui";
 import type { GameDetail, GameRow, Kind, Source } from "../backend";
-import { kindsOf, shelves, applyButton, managedBy, managedText, choiceName, iconOf, option, optionLine, rowLine, setupName, step, steps } from "../model";
-import { apply, change, choose, draft, draftOf, game, restore, set, useApp } from "../state";
+import { bestSetup, checkLine, foundText, knownLine, kindsOf, shelves, applyButton, managedBy, managedText, choiceName, iconOf, option, optionLine, rowLine, sameSetup, setupName, step, steps } from "../model";
+import { apply, applyBest, change, choose, draft, draftOf, fix, game, restore, set, useApp } from "../state";
 import { OtherHere } from "./others";
 import { Art, Button, Icon, Note, Progress, Row, Sign, signColor } from "../ui/parts";
 
@@ -15,16 +15,36 @@ const Elsewhere = ({ g }: { g: GameDetail }) => {
   return reason ? <div className="afg-card"><Row line={{ sign: "wait", text: reason }} /></div> : null;
 };
 
-export function Actions({ g }: { g: GameDetail }) {
+/** After playing: did it work, and the one step that may help. */
+function Checkup({ g }: { g: GameDetail }) {
+  const s = useApp(), line = sameSetup(draftOf(g), g.setup) ? checkLine(g) : null;
+  if (!line || s.busy) return null;
+  return (
+    <>
+      <Row line={line} />
+      {g.check.fix && s.open !== g.appid && <>
+        <span className="afg-dim">{g.check.about}</span>
+        <Button onClick={() => void fix(g)}>{g.check.label}</Button></>}
+    </>
+  );
+}
+
+export function Actions({ g, small }: { g: GameDetail; small?: boolean }) {
   const s = useApp(), d = draftOf(g), open = s.open === g.appid;
-  const button = applyButton(g, d, s.tools, open, !!s.busy), notice = s.notices[g.appid];
+  const known = g.check.state && g.check.state !== "waiting" ? null : knownLine(g), button = applyButton(g, d, s.tools, open, !!s.busy), notice = s.notices[g.appid];
+  const best = sameSetup(d, g.setup) ? bestSetup(g) : null;
   return (
     <div className="afg-col">
       {steps(g, d, s.tools).map((l) => <Row key={l.text} line={l} />)}
+      {known && <Row line={known} />}
+      {!small && <Checkup g={g} />}
       {open && <Note notice={{ good: false, text: "This game is open. Close it to switch tools." }} />}
-      {notice && !s.busy && !(open && notice.good) && <Note notice={notice} />}
+      {notice && !s.busy && !(notice.good && (open || !["", "waiting"].includes(g.check.state))) && <Note notice={notice} />}
       {s.busy && <Progress busy={s.busy} />}
-      <Button look="go" disabled={!button.enabled} onClick={() => void apply(g)}>{button.text}</Button>
+      {best && !s.busy
+        ? <><span className="afg-dim">{`Best for this game: ${setupName(best, s.tools)}`}</span>
+          <Button look="go" disabled={open} onClick={() => void applyBest(g, best)}>Set it up for me</Button></>
+        : <Button look="go" disabled={!button.enabled} onClick={() => void apply(g)}>{button.text}</Button>}
       <Button disabled={open || !!s.busy || g.status === "none"} onClick={() => void restore(g)}>Restore original</Button>
     </div>
   );
@@ -39,6 +59,7 @@ export function GameSmall() {
     <>
       <OtherHere g={g} />
       <Elsewhere g={g} />
+      {g.check.state && <div className="afg-col"><Checkup g={g} /></div>}
       {KINDS.filter(([k]) => kindsOf(g).includes(k)).map(([kind, title]) => (
         <Focusable key={kind} className="afg-card afg-line" flow-children="horizontal" style={{ padding: 6 }}>
           <Button className="afg-square" label={`Previous: ${title}`} disabled={locked} onClick={() => draft(g, kind, step(g, kind, d[kind], -1))}><Icon name="left" /></Button>
@@ -47,7 +68,7 @@ export function GameSmall() {
         </Focusable>
       ))}
       <Notes g={g} />
-      <Actions g={g} />
+      <Actions g={g} small />
     </>
   );
 }
@@ -57,11 +78,10 @@ export function GameFull({ go }: { go: (tab: string) => void }) {
   const s = useApp(), g = game();
   if (!g) return <Nothing />;
   const d = draftOf(g), locked = s.open === g.appid || !!s.busy;
-  const found = g.features.map((f) => ({ dlss: "DLSS", dlssg: "DLSS Frame Generation", fsr31: "FSR 3.1", xess: "XeSS" }[f] ?? f));
   return (
     <div className="afg-col" style={{ gap: 12 }}>
       <div className="afg-line" style={{ gap: 12 }}><Art appid={g.steam} name={g.name} w={34} />
-        <div><h1>{g.name}</h1><span className="afg-dim">{g.source !== "steam" ? where(g, s.sources) : found.length ? `Found in the game: ${found.join(", ")}` : "No upscaler files found in the game"}{g.anticheat ? ". Has anti-cheat" : ""}</span></div></div>
+        <div><h1>{g.name}</h1><span className="afg-dim">{g.source !== "steam" ? where(g, s.sources) : foundText(g)}</span></div></div>
       <OtherHere g={g} />
       <Focusable className={`afg-gamegrid ${kindsOf(g).length === 1 ? "afg-one" : ""}`} flow-children="horizontal">
         {KINDS.filter(([k]) => kindsOf(g).includes(k)).map(([kind, title, about]) => (

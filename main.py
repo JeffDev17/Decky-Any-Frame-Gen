@@ -66,6 +66,15 @@ class Plugin:
     async def apply_setup(self, appid, upscaler, framegen, options):
         return await self._run(games.ApplySetup, appid, upscaler, framegen, options)
 
+    async def fix_game(self, appid, fix, options):
+        return await self._run(games.FixGame, appid, fix, options)
+
+    async def watch_game(self, appid, since):
+        return await self._run(games.WatchGame, appid, since)
+
+    async def set_notices(self, on):
+        return await self._run(tools.SetNotices, on)
+
     async def restore_game(self, appid, options):
         return await self._run(games.RestoreGame, appid, options)
 

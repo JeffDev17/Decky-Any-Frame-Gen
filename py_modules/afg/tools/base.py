@@ -12,6 +12,7 @@ from ..infrastructure import archive, files
 from ..infrastructure.github import GitHub, Release, is_newer
 from ..infrastructure.launch_options import Needs
 from ..infrastructure.steam import Contents, Game
+from ..known import Known
 from ..result import AfgError
 
 UPSCALER, FRAMEGEN = "upscaler", "framegen"
@@ -60,11 +61,18 @@ class GameContext:
     prefs: Dict[str, str] = field(default_factory=dict)
     ours: List[str] = field(default_factory=list)       # files we already placed
     others: List[str] = field(default_factory=list)     # other plugins' tools in the launch options
+    known: Known = field(default_factory=Known)         # what the base of games says about it
+    loaded_as: str = ""                                 # the file name in use there now
 
     @property
     def exe_dir(self) -> str:
         chosen = self.prefs.get("exe_dir", "")
         return chosen if chosen in self.contents.exe_dirs else (self.contents.exe_dirs or ["."])[0]
+
+    @property
+    def program(self) -> Optional[Path]:
+        names = self.contents.programs.get(self.exe_dir)
+        return self.game.folder / self.exe_dir / names[0] if names else None
 
     def path(self, name: str) -> str:
         return os.path.normpath(os.path.join(self.exe_dir, name))
@@ -128,8 +136,12 @@ class Tool:
     def contribute(self, plan: Plan, ctx: GameContext) -> None:
         raise NotImplementedError
 
-    def prepare(self, game: Game, report: Report) -> None:
+    def prepare(self, ctx: GameContext, report: Report) -> None:
         """Before a game gets this tool: whatever has to be ready outside the game."""
+
+    def live(self) -> Optional[Tuple[str, str]]:
+        """While a game runs: ("on", "ready", "dropped" or "off", what to say). None when it can't be told."""
+        return None
 
     def release(self, flatpak: str) -> None:
         """After the last game in this Flatpak app stopped using the tool."""
