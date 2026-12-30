@@ -5,6 +5,8 @@ export const css = `
 .afg *{box-sizing:border-box}
 .afg h1,.afg h2{margin:0;line-height:1.15}.afg h1{font-size:20px}.afg h2{font-size:15px}
 .afg .afg-dim{color:#a3b8ac;font-size:12px}
+.afg .afg-beta{display:inline-block;margin-left:4px;padding:0 7px;border-radius:9px;background:#4a350f;color:#ffd58a;font-size:11px;font-weight:700;line-height:17px;vertical-align:1px}
+.afg .afg-steps{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:4px}
 .afg .afg-card{background:linear-gradient(150deg,#15251d,#101c16);border:1px solid #274034;border-radius:10px;padding:10px 12px}
 .afg .afg-col{display:flex;flex-direction:column;gap:8px}
 .afg .afg-line{display:flex;align-items:center;gap:8px}.afg .afg-grow{flex:1;min-width:0}

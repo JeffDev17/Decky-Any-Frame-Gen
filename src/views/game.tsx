@@ -3,7 +3,7 @@ import type { GameDetail, GameRow, Kind, Source } from "../backend";
 import { bestSetup, toolsOf, checkLine, foundText, knownLine, kindsOf, shelves, applyButton, managedBy, managedText, quirk, choiceName, iconOf, option, optionLine, rowLine, sameSetup, setupName, step, steps } from "../model";
 import { apply, applyBest, change, choose, draft, draftOf, fix, game, openMenu, restore, set, useApp } from "../state";
 import { OtherHere } from "./others";
-import { Art, Button, Icon, Note, Progress, Row, Sign, signColor } from "../ui/parts";
+import { Art, Beta, Button, Icon, Note, Progress, Row, Sign, signColor } from "../ui/parts";
 
 const KINDS: [Kind, string, string][] = [
   ["upscaler", "Upscaler", "Makes the game lighter to run"], ["framegen", "Frame generation", "Adds in-between frames"]];
@@ -40,7 +40,7 @@ export function Actions({ g, small }: { g: GameDetail; small?: boolean }) {
       {quirk(g, d) && <Note notice={{ good: false, text: quirk(g, d) }} />}
       {!small && <Checkup g={g} />}
       {open && <Note notice={{ good: false, text: "This game is open. Close it to switch tools." }} />}
-      {open && toolsOf(g.setup).includes("optiscaler") && <Button look="go" onClick={() => void openMenu(g)}>Open OptiScaler's menu</Button>}
+      {open && toolsOf(g.setup).includes("optiscaler") && <Button look="go" label="Open OptiScaler's menu" onClick={() => void openMenu(g)}>Open OptiScaler's menu<Beta /></Button>}
       {notice && !s.busy && !(notice.good && (open || !["", "waiting"].includes(g.check.state))) && <Note notice={notice} />}
       {s.busy && <Progress busy={s.busy} />}
       {best && !s.busy

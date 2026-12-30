@@ -26,7 +26,7 @@ const games = [
   added("10000000001", "Zelda 64: Recompiled", "recomp", "Recomp", recomp), added("10000000002", "Sonic Unleashed Recompiled", "recomp", "Recomp", recomp),
   added("3000000004", "Hades", "heroic", "Heroic", { blocked: heroic }), added("3000000005", "Celeste", "other", "Added to Steam")];
 const sources = [["steam", "Steam", ""], ["emudeck", "EmuDeck", ""], ["recomp", "RecompLauncher", ""], ["heroic", "Heroic", heroic], ["other", "Other", ""]];
-const self = { version: "0.1.9", latest: "", update: false, url: "https://github.com/JeffDev17/Decky-Any-Frame-Gen/releases", size_mb: 28 };
+const self = { version: "0.1.10", latest: "", update: false, url: "https://github.com/JeffDev17/Decky-Any-Frame-Gen/releases", size_mb: 28 };
 const theirs: Record<string, string> = { "1716740": "Decky Framegen", "2124490": "Decky Framegen", "2050650": "" }, held: Record<string, string> = {};
 const notices = { on: true }, menu = { button: "" };
 const others = { hidden: false, plugin: true };

@@ -50,6 +50,8 @@ export const NoticeTools = ({ uses }: { uses: { id: string; text: string }[] }) 
     {uses.map((u) => <span key={u.id} style={{ display: "inline-flex", alignItems: "center", gap: 5 }}><Icon name={u.id} size={15} color={SIGNS.ok[1]} />{u.text}</span>)}
   </div>
 );
+/** For what has not been proven on many Decks yet. */
+export const Beta = () => <span className="afg-beta">Beta</span>;
 export const signColor = (name: SignName) => SIGNS[name][1];
 
 export const Row = ({ line, dim }: { line: Line; dim?: boolean }) => (

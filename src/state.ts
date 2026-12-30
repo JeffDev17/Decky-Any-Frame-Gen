@@ -254,7 +254,7 @@ export const setNotices = async (on: boolean) => { set({ notices_on: on }); awai
 /** OptiScaler's own menu, inside the open game. */
 export async function openMenu(g: GameDetail) {
   hush(g.appid);
-  if (!await steam.pressInsert(true).catch(() => false)) say(g.appid, false, "Steam did not take the key. Press Insert on a keyboard instead.");
+  if (!await steam.pressInsert(true).catch(() => false)) say(g.appid, false, "Steam did not take the key. The steps are under OptiScaler > Menu.");
 }
 export const setMenuButton = async (button: string) => { set({ menu_button: button }); await backend.setMenuButton(button); };
 /** Only while a game with OptiScaler is open, so the button does nothing extra anywhere else. */

@@ -5,7 +5,7 @@ import type { GameDetail, Setting, Tool } from "../backend";
 import { ago, choiceWith, iconOf, sourceLine, toolHere, toolsOf, versionLine } from "../model";
 import { change, check, draft, draftOf, game, install, openMenu, remove, set, setMenuButton, setNotices, updateAll, updatePlugin, useApp } from "../state";
 import { BACK_BUTTONS } from "../steam";
-import { Button, Icon, Note, Progress, Row, TabRow } from "../ui/parts";
+import { Beta, Button, Icon, Note, Progress, Row, TabRow } from "../ui/parts";
 import { Nothing } from "./game";
 import { OthersList } from "./others";
 
@@ -56,17 +56,28 @@ function Notices() {
   );
 }
 
-/** OptiScaler's menu inside the game asks for a key the Deck doesn't have. */
+/** OptiScaler's menu inside the game asks for a key the Deck doesn't have: the sure way by hand, and shortcuts that still have to prove themselves. */
 function InGameMenu({ g, open }: { g: GameDetail; open: boolean }) {
-  const on = useApp().menu_button;
+  const s = useApp();
   return (
-    <div className="afg-card afg-col">
-      <div><b>Menu inside the game</b><br /><span className="afg-dim">It opens with the Insert key, which the Deck doesn't have. Choose a back button to do it, in every game with OptiScaler. Inside, hold the Steam button to use the right trackpad as a mouse.</span></div>
-      <Focusable className="afg-segs" flow-children="horizontal">
-        {["", ...BACK_BUTTONS].map((b) => <Button key={b} look="seg" pressed={b === on} onClick={() => void setMenuButton(b)}>{b || "None"}</Button>)}
-      </Focusable>
-      {open && <Button look="go" onClick={() => void openMenu(g)}>Open it now</Button>}
-    </div>
+    <>
+      <div className="afg-card afg-col">
+        <div><b>OptiScaler's menu opens with the Insert key</b><br /><span className="afg-dim">The Deck doesn't have one, so put it on a button:</span></div>
+        <ol className="afg-steps">
+          <li>With the game open, press the Steam button and go to <b>Controller settings</b> &gt; <b>Edit layout</b></li>
+          <li>Turn on <b>Enable back grip buttons</b></li>
+          <li>Pick a button and give it the keyboard key <b>Insert</b></li>
+        </ol>
+        <span className="afg-dim">In the menu, hold the Steam button to use the right trackpad as a mouse.</span>
+      </div>
+      <div className="afg-card afg-col">
+        <div><b>Or let the plugin press it</b> <Beta /><br /><span className="afg-dim">Choose a back button, for every game with OptiScaler. Leave that button free in the layout. If it does nothing, use the steps above.</span></div>
+        <Focusable className="afg-segs" flow-children="horizontal">
+          {["", ...BACK_BUTTONS].map((b) => <Button key={b} look="seg" pressed={b === s.menu_button} onClick={() => void setMenuButton(b)}>{b || "None"}</Button>)}
+        </Focusable>
+        {open && <Button onClick={() => void openMenu(g)}>Open the menu now</Button>}
+      </div>
+    </>
   );
 }
 
