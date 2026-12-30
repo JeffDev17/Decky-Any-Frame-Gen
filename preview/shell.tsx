@@ -117,7 +117,7 @@ function Deck() {
     lab.view === "full" && Page && h("div", { id: "route" }, h(Page)),
     lab.view === "small" && h("div", { id: "qam" }, h("div", { className: "rail" }), h("div", { className: "body" }, lab.plugin?.titleView, lab.plugin?.content)),
     h("div", { className: "bar", style: { top: 0 } }, "Steam"), h("div", { className: "bar", style: { bottom: 0 } }, "A Select   B Back"),
-    h("div", { className: "s-toasts" }, lab.toasts.map((t, i) => h("div", { key: i, className: "s-toast", role: "alert", onClick: t.onClick }, t.logo, h("div", null, h("b", null, t.title), h("div", null, t.body))))),
+    h("div", { className: "s-toasts" }, lab.toasts.map((t, i) => h("div", { key: i, className: "s-toast", role: "alert", onClick: t.onClick }, h("div", { className: "pic" }, t.logo), h("div", { className: "txt" }, h("b", null, t.title), h("div", null, t.body))))),
     lab.modals.map((m, i) => h("div", { key: i, className: "s-modal", role: "dialog" }, h("div", null, m.node))));
 }
 const fit = () => {

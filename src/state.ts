@@ -261,7 +261,7 @@ function watchLaunches(show: (news: News, appid: string) => void): () => void {
     try {
       const appid = runningGame(), answer = await backend.watchGame(appid, since - 5);
       if (!answer.ok || id !== last) return;
-      const [news, after] = launchNews(answer.data, seconds, told, state.tools);
+      const [news, after] = launchNews(answer.data, seconds, told);
       told = after;
       if (news) show(news, appid);
     } catch { /* the next round tries again */ } finally { looking = false; }

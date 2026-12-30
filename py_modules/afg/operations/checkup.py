@@ -81,10 +81,10 @@ def upscaler_now(ctx: GameContext, record: Dict[str, Any], since: float) -> Opti
     except OSError:
         seen = None
     if seen is None:
-        return "off", "OptiScaler did not load"
+        return "off", "It did not load"
     if seen.on:
         return "on", ""
-    return ("dropped", "The game turned %s off" % name) if seen.upscaler else ("ready", "OptiScaler is ready. Turn on %s in the game" % name)
+    return ("dropped", "The game turned it off") if seen.upscaler else ("ready", "Turn on %s in-game" % name)
 
 
 def _logging(record: Dict[str, Any]) -> bool:

@@ -2,13 +2,13 @@ import { definePlugin, routerHook, toaster } from "@decky/api";
 import { Navigation } from "@decky/ui";
 import type { News } from "./model";
 import { choose, set, start } from "./state";
-import { Icon, Sign } from "./ui/parts";
+import { Icon, NoticeBadge, NoticeTools } from "./ui/parts";
 import { FullScreen, ROUTE, SmallPanel, Title } from "./views/screens";
 import { startMako } from "./views/tools";
 
-const notice = ({ good, title, body }: News, appid: string) => toaster.toast({
-  title, body, duration: good ? 4000 : 8000, critical: !good,
-  logo: <Sign name={good ? "ok" : "no"} size={26} />,
+const notice = ({ good, title, body, uses }: News, appid: string) => toaster.toast({
+  title, body: uses ? <NoticeTools uses={uses} /> : body, duration: good ? 4000 : 8000, critical: !good,
+  logo: <NoticeBadge good={good} />,
   onClick: () => { choose(appid); set({ tab: "game" }); Navigation.Navigate(ROUTE); },
 });
 

@@ -119,6 +119,13 @@ const shots = process.env.SHOTS;
     const played = async (how) => { await lab.locator("#played").selectOption(how); await lab.locator("#open").selectOption("367520"); await page.waitForTimeout(2300); await lab.locator("#open").selectOption(""); await page.waitForTimeout(2300); };
     await lab.getByRole("button", { name: "Full screen" }).click(); await press("Games"); await press("Steam 11"); await press("RV There Yet?", false);
     await see("Known to work with OptiScaler, through DLSS"); await see(/Unreal Engine/); await see("Best for this game: OptiScaler + MAKO"); await shot("50-known");
+    /** A notice shows whole: nothing cut off, and its badge in the middle of its box. */
+    const neat = async (title) => {
+      const box = deck.getByRole("alert").filter({ hasText: title }).last(); await box.waitFor({ timeout: 9000 });
+      const [cut, off] = await box.evaluate((n) => { const m = (e) => { const r = e.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }, pic = n.querySelector(".pic"), a = m(pic), b = m(pic.querySelector("svg"));
+        return [[...n.querySelectorAll(".txt > *")].some((e) => e.scrollWidth > e.clientWidth), Math.hypot(a[0] - b[0], a[1] - b[1])]; });
+      assert.equal(cut, false, title + " is cut off"); assert.ok(off < 1.5, title + " badge is off centre by " + off);
+    };
     await press("Set it up for me"); await see("Play it once with DLSS on. Then this page says whether it worked"); await shot("51-waiting");
     await played("off"); await press("Games"); await press("RV There Yet?", false); await see("The game turned DLSS off again"); await shot("52-off");
     await press("Keep DLSS on"); await see("Done. Open the game and turn DLSS on. It should stay on."); assert.match(await launch("3949040"), /%command% -ExecCmds="r\.NGX\.DLSS\.Enable 1,/); await shot("56-keep");
@@ -127,15 +134,15 @@ const shots = process.env.SHOTS;
     await played("missing"); await press("Games"); await press("RV There Yet?", false); await see("The game started without OptiScaler"); await shot("54-missing");
     await press("Load it another way"); await see("Changed. Open the game to see if it loads now."); assert.equal(await launch("3949040"), 'WINEDLLOVERRIDES="winmm=n,b" ~/.local/bin/mako-run %command% -ExecCmds="r.NGX.DLSS.Enable 1,r.TemporalAA.Upscaler 1,r.AntiAliasingMethod 4"');
     await played("works"); await press("Games"); await press("RV There Yet?", false); await see("It works: OptiScaler draws this game's picture"); await shot("55-works");
-    await lab.locator("#open").selectOption("3949040"); await see("Starting with OptiScaler + MAKO"); await shot("60-notice-start");
-    await lab.locator("#played").selectOption("works"); await see(/OptiScaler ✓ +MAKO ✓ 2x/); await shot("61-notice-on");
-    await lab.locator("#played").selectOption("off"); await deck.getByRole("alert").getByText("The game turned DLSS off").waitFor({ timeout: 9000 }); await shot("62-notice-off");
+    await lab.locator("#open").selectOption("3949040"); await neat("Starting with"); await shot("60-notice-start");
+    await lab.locator("#played").selectOption("works"); await neat("Up and running"); await see("MAKO 2x"); await shot("61-notice-on");
+    await lab.locator("#played").selectOption("off"); await deck.getByRole("alert").getByText("The game turned it off").waitFor({ timeout: 9000 }); await neat("Opti stopped"); await shot("62-notice-off");
     await lab.locator("#open").selectOption(""); await lab.locator("#played").selectOption("works"); await press("Tools"); await see("Notice when a game starts"); await shot("63-notice-setting"); await press("This game");
     await lab.getByRole("button", { name: "Small panel" }).click(); await see("It works: OptiScaler draws this game's picture"); await shot("56-works-small");
     await lab.locator("#played").selectOption("off"); await press("Change game", false); await press("RV There Yet?", false); await see("The game turned DLSS off again"); await shot("57-off-small");
   });
   await step("the plugin updates itself through Decky", async () => {
-    await press("This game"); await see("Any Frame Gen 0.1.6 is out. You have 0.1.5"); await shot("40-update");
+    await press("This game"); await see("Any Frame Gen 0.1.7 is out. You have 0.1.6"); await shot("40-update");
     await deck.getByRole("button", { name: /^Update/ }).click(); await see(/Downloading/); await shot("41-update-download");
     await see("Update Any Frame Gen"); await shot("42-decky-asks"); await deck.getByRole("dialog").getByRole("button", { name: "Update", exact: true }).click();
   });

@@ -86,12 +86,13 @@ test("notices while a game starts", () => {
   const w = (opti, mako, status = "active") => ({ name: "G", status, setup: { upscaler: "optiscaler", framegen: "mako" }, tools: [
     { id: "optiscaler", name: "OptiScaler", state: opti, text: opti === "on" ? "" : "Opti " + opti }, { id: "mako", name: "MAKO", state: mako, text: mako === "on" ? "2x" : "Mako " + mako }] });
   /** Runs a session: [seconds, watch] looks, and gives back what was said. */
-  const say = (looks) => { let told = {}, news; const out = []; for (const [at, seen] of looks) { [news, told] = m.launchNews(seen, at, told, tools); if (news) out.push((news.good ? "+" : "-") + news.body); } return out; };
-  assert.deepEqual(say([[0, w("off", "off")], [5, w("ready", "on")], [30, w("on", "on")], [40, w("on", "on")]]), ["+Starting with OptiScaler + MAKO", "+OptiScaler ✓   MAKO ✓ 2x"]);
-  assert.deepEqual(say([[0, w("off", "off")], [89, w("on", "off")], [91, w("on", "off")], [99, w("on", "off")]]), ["+Starting with OptiScaler + MAKO", "-Mako off"]);
-  assert.deepEqual(say([[0, w("off", "off")], [95, w("ready", "on")], [300, w("on", "on")]]), ["+Starting with OptiScaler + MAKO", "+Opti ready", "+OptiScaler ✓   MAKO ✓ 2x"]);
+  const say = (looks) => { let told = {}, news; const out = []; for (const [at, seen] of looks) { [news, told] = m.launchNews(seen, at, told); if (news) out.push((news.good ? "+" : "-") + news.title + ": " + news.body); } return out; };
+  assert.deepEqual(say([[0, w("off", "off")], [5, w("ready", "on")], [30, w("on", "on")], [40, w("on", "on")]]), ["+Starting with: Opti + MAKO", "+Up and running: Opti + MAKO 2x"]);
+  assert.deepEqual(say([[0, w("off", "off")], [89, w("on", "off")], [91, w("on", "off")], [99, w("on", "off")]]), ["+Starting with: Opti + MAKO", "-MAKO isn't running: Mako off"]);
+  assert.deepEqual(say([[0, w("off", "off")], [95, w("ready", "on")], [300, w("on", "on")]]), ["+Starting with: Opti + MAKO", "+Opti is waiting: Opti ready", "+Up and running: Opti + MAKO 2x"]);
   assert.deepEqual(say([[0, w("off", "off")], [9, w("on", "on")], [20, w("dropped", "on")], [22, w("on", "on")], [30, w("dropped", "on")], [33, w("dropped", "on")], [36, w("dropped", "on")]]),
-    ["+Starting with OptiScaler + MAKO", "+OptiScaler ✓   MAKO ✓ 2x", "-Opti dropped"]);
+    ["+Starting with: Opti + MAKO", "+Up and running: Opti + MAKO 2x", "-Opti stopped: Opti dropped"]);
+  assert.deepEqual(say([[95, w("off", "off")], [96, w("off", "ready")]]), ["+Starting with: Opti + MAKO", "-Not active yet: Opti + MAKO"]);
   assert.deepEqual(say([[0, w("off", "off", "damaged")], [95, w("off", "off", "damaged")]]).length, 1);
   assert.deepEqual(say([[0, { setup: plain, status: "none", tools: [] }]]), []);
 });

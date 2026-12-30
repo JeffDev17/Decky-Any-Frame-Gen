@@ -25,7 +25,7 @@ const games = [
   added("10000000001", "Zelda 64: Recompiled", "recomp", "Recomp", recomp), added("10000000002", "Sonic Unleashed Recompiled", "recomp", "Recomp", recomp),
   added("3000000004", "Hades", "heroic", "Heroic", { blocked: heroic }), added("3000000005", "Celeste", "other", "Added to Steam")];
 const sources = [["steam", "Steam", ""], ["emudeck", "EmuDeck", ""], ["recomp", "RecompLauncher", ""], ["heroic", "Heroic", heroic], ["other", "Other", ""]];
-const self = { version: "0.1.5", latest: "", update: false, url: "https://github.com/JeffDev17/Decky-Any-Frame-Gen/releases", size_mb: 28 };
+const self = { version: "0.1.6", latest: "", update: false, url: "https://github.com/JeffDev17/Decky-Any-Frame-Gen/releases", size_mb: 28 };
 const theirs: Record<string, string> = { "1716740": "Decky Framegen", "2124490": "Decky Framegen", "2050650": "" }, held: Record<string, string> = {};
 const notices = { on: true };
 const others = { hidden: false, plugin: true };
@@ -118,7 +118,7 @@ const calls: Record<string, (...a: any[]) => any> = {
   watch_game(id: string) {
     const g = find(id), opti = ({ works: "on", off: "dropped" } as Record<string, string>)[g.played] ?? "off";
     return ok({ name: g.name, setup: g.setup, status: status(g), tools: used(g.setup).filter((t) => t !== "helixsr").map((t) => t === "mako" ? { id: t, name: "MAKO", state: g.played === "works" || !/opti/.test(g.setup.upscaler) ? "on" : "off", text: "2x" }
-      : { id: t, name: "OptiScaler", state: opti, text: opti === "dropped" ? "The game turned DLSS off" : "" }) });
+      : { id: t, name: "OptiScaler", state: opti, text: opti === "dropped" ? "The game turned it off" : "" }) });
   },
   find_others: () => ok({ hidden: others.hidden, games: Object.entries(theirs).map(([appid, who]) => ({ appid, name: find(appid).name, who })),
     plugins: others.plugin ? [{ id: "Decky-Framegen", name: "Decky Framegen", games: Object.keys(theirs).filter((a) => theirs[a]).map((a) => find(a).name) }] : [] }),
@@ -153,7 +153,7 @@ function makoCall(name: string, args: any[]) {
 const lab: Record<string, (value: any) => void> = {
   uninstall: () => { others.plugin = false; },
   open: (id) => { open = id; }, offline: (on) => { offline = on; },
-  updates: () => { tools[0].latest = "0.9.5"; tools[2].latest = "3.5.0"; Object.assign(self, { latest: "0.1.6", update: true }); },
+  updates: () => { tools[0].latest = "0.9.5"; tools[2].latest = "3.5.0"; Object.assign(self, { latest: "0.1.7", update: true }); },
   played: (how) => games.forEach((g) => { if (/opti/.test(g.setup.upscaler)) g.played = how; }),
   game_update: () => games.forEach((g) => { if (g.setup.upscaler !== "none") g.status = "damaged"; }),
 };

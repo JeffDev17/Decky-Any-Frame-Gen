@@ -32,6 +32,23 @@ export function Icon({ name, size = 20, color = "currentColor", width = 2 }: { n
   );
 }
 export const Sign = ({ name, size = 16 }: { name: SignName; size?: number }) => <Icon name={SIGNS[name][0]} color={SIGNS[name][1]} size={size} width={2.6} />;
+
+/** Steam's notice keeps its picture in a fixed box that centres nothing and has none of our styles, so these bring their own. */
+export function NoticeBadge({ good }: { good: boolean }) {
+  const color = SIGNS[good ? "ok" : "no"][1];
+  return (
+    <div style={{ width: "100%", height: "100%", display: "flex", alignItems: "center", justifyContent: "center" }}>
+      <div style={{ boxSizing: "border-box", width: 38, height: 38, flex: "none", display: "flex", alignItems: "center", justifyContent: "center", borderRadius: "50%", border: `2px solid ${color}`, background: `${color}2e` }}>
+        <Icon name={good ? "M5 12.5l4.5 4.5L19 7.5" : "M12 6v7 M12 17.5h.01"} color={color} size={22} width={3} />
+      </div>
+    </div>
+  );
+}
+export const NoticeTools = ({ uses }: { uses: { id: string; text: string }[] }) => (
+  <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+    {uses.map((u) => <span key={u.id} style={{ display: "inline-flex", alignItems: "center", gap: 5 }}><Icon name={u.id} size={15} color={SIGNS.ok[1]} />{u.text}</span>)}
+  </div>
+);
 export const signColor = (name: SignName) => SIGNS[name][1];
 
 export const Row = ({ line, dim }: { line: Line; dim?: boolean }) => (

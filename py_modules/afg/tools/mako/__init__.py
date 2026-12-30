@@ -148,8 +148,8 @@ class Mako(Tool):
             applied = active.get("applied", {})
             return "on", "adaptive" if applied.get("adaptive") else "%sx" % applied.get("multiplier", "")
         if any(c.get("phase") != "failed" for c in found):
-            return "ready", "MAKO is loaded, but its frame generation is off"
-        return "off", "MAKO did not load" if not found else "MAKO could not start"
+            return "ready", "Frame generation is off"
+        return "off", "It did not load" if not found else "It could not start"
 
     def release(self, flatpak: str) -> None:
         allowed = files.read_json(self._allowed, [])
