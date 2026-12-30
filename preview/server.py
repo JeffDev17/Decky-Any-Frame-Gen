@@ -4,6 +4,8 @@ Nothing outside that folder is read or changed. Downloads are small stand-ins th
 seconds, unless started with --real, which uses the real releases from GitHub.
 """
 import asyncio
+import hashlib
+import io
 import json
 import logging
 import os
@@ -12,13 +14,14 @@ import sys
 import threading
 import time
 import types
+import zipfile
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 MAKO = ROOT / ".work/mako-release/Mako"
 sys.path[:0] = [str(ROOT / "tests"), str(ROOT), str(ROOT / "py_modules"), str(MAKO / "py_modules"), str(MAKO)]
-from support import UPSCALER, DeckCase, FakeGitHub  # noqa: E402
+from support import UPSCALER, DeckCase, FakeGitHub, FakeHost  # noqa: E402
 
 GAMES = [
     ("1091500", "Cyberpunk 2077", {"bin/x64/Cyberpunk2077.exe": "", "REDprelauncher.exe": "", "bin/x64/nvngx_dlss.dll": "",
@@ -37,23 +40,58 @@ GAMES = [
 FRAMEGEN = {"dxgi.dll": "OptiScaler", "OptiScaler.ini": "", "fakenvapi.ini": "", "amd_fidelityfx_dx12.dll": "", "FRAMEGEN_PATCH":
             json.dumps({"dll_name": "dxgi.dll", "original_launch_options": "-nointro"})}
 FRAMEGEN_GAMES = ("1716740", "2124490")
+PLUGIN = "JeffDev17/Decky-Any-Frame-Gen"
+# Games from other launchers: id in Steam, name, program, launch options.
+DOLPHIN = 'flatpak run org.DolphinEmu.dolphin-emu "${@}"\n'
+
+
+def add_launchers(deck):
+    """EmuDeck, RecompLauncher and Heroic, as they leave their games in Steam."""
+    dolphin, pcsx2 = deck.add_script("dolphin-emu.sh", DOLPHIN), deck.add_script("pcsx2-qt.sh", "")
+    added = [("3000000001", "Super Mario Sunshine", dolphin, 'vblank_mode=0 %command% -b -e "/roms/gc/Sunshine.iso"'),
+             ("3000000002", "Metroid Prime", dolphin, 'vblank_mode=0 %command% -b -e "/roms/gc/Prime.iso"'),
+             ("3000000003", "Shadow of the Colossus", pcsx2, '-batch -fullscreen "/roms/ps2/SotC.iso"'),
+             ("3000000004", "Hades", '"/usr/bin/flatpak"', "run com.heroicgameslauncher.hgl heroic://launch/hades"),
+             ("3000000005", "Celeste", '"/home/deck/Games/Celeste/Celeste"', "")]
+    deck.add_shortcuts(*added)
+    library = deck.add_recomps(zelda64="", sonic="--fullscreen")
+    data = json.loads(library.read_text())
+    for key, name in (("zelda64", "Zelda 64: Recompiled"), ("sonic", "Sonic Unleashed Recompiled")):
+        data["installed"][key]["name"] = name
+    library.write_text(json.dumps(data))
+    return {a[0]: a[3] for a in added}
 
 
 class SlowGitHub(FakeGitHub):
     fail = False
 
-    def latest(self, repo, asset):
-        release = super().latest(repo, asset)
+    def latest(self, repo, asset, early=False):
+        release = super().latest(repo, asset, early)
         release.size = 1000
+        if repo == PLUGIN:
+            data = self.package()
+            release.size, release.sha256 = len(data), hashlib.sha256(data).hexdigest()
         return release
 
+    @staticmethod
+    def package():
+        """A small stand-in for this plugin's next version."""
+        out = io.BytesIO()
+        with zipfile.ZipFile(out, "w") as z:
+            for name, text in {"plugin.json": '{"name": "Any Frame Gen"}', "package.json": '{"type": "module"}', "main.py": "", "dist/index.js": ""}.items():
+                z.writestr(zipfile.ZipInfo("any-frame-gen/" + name), text)
+        return out.getvalue()
+
     def download(self, release, target, progress=None):
-        size = 295_000_000 if "HelixSR" in release.url else 55_000_000
+        size = 295_000_000 if "HelixSR" in release.url else 28_000_000 if PLUGIN in release.url else 55_000_000
         for i in range(1, 11):
             time.sleep(0.15)
             if progress:
                 progress(size * i // 10, size)
-        super().download(release, target)
+        if PLUGIN in release.url and not self.offline:
+            target.write_bytes(self.package())
+        else:
+            super().download(release, target)
 
 
 class Deck(DeckCase):
@@ -68,6 +106,7 @@ def serve(port, real):
     for appid, name, contents in GAMES:
         deck.add_game(appid, name, files=dict(contents, **(FRAMEGEN if appid in FRAMEGEN_GAMES else {})))
     events, launch = [], {"1817070": "-nosplash", "367520": "mangohud %command%"}
+    launch.update(add_launchers(deck))
     launch.update({a: "WINEDLLOVERRIDES=dxgi=n,b SteamDeck=0 %command%" for a in FRAMEGEN_GAMES})
 
     async def emit(event, *args):
@@ -86,6 +125,9 @@ def serve(port, real):
     import main
     plugin = main.Plugin()
     app = plugin.app
+    flatpak, real_call = FakeHost(), plugin.mako.call            # this computer's own Flatpak apps are left alone
+    flatpak.flatpaks = {"org.DolphinEmu.dolphin-emu": False}
+    plugin.mako.call = lambda method, *a, **k: (flatpak.call if "flatpak" in method else real_call)(method, *a, **k)
     hub = app.github if real else SlowGitHub()
     app.github = hub
     for tool in app.tools.values():
@@ -105,7 +147,7 @@ def serve(port, real):
         if what == "open":
             deck.processes.open = {value} if value else set()
         elif what == "updates" and not real:
-            hub.versions.update({"optiscaler/OptiScaler": "0.9.5", "lonewolf0622/HelixSR": "3.5.0"})
+            hub.versions.update({"optiscaler/OptiScaler": "0.9.5", "lonewolf0622/HelixSR": "3.5.0", PLUGIN: "0.1.0-beta.99"})
         elif what == "offline" and not real:
             hub.offline = value
         elif what == "uninstall" and value == "Decky-Framegen":

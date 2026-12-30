@@ -2,8 +2,8 @@ import { ConfirmModal, Focusable, Navigation, showModal } from "@decky/ui";
 import { useMemo, useState } from "react";
 import mako from "upstream:mako";
 import type { Setting, Tool } from "../backend";
-import { ago, choiceWith, iconOf, toolHere, toolsOf, versionLine } from "../model";
-import { change, check, draft, draftOf, game, install, remove, set, updateAll, useApp } from "../state";
+import { ago, choiceWith, iconOf, sourceLine, toolHere, toolsOf, versionLine } from "../model";
+import { change, check, draft, draftOf, game, install, remove, set, updateAll, updatePlugin, useApp } from "../state";
 import { Button, Icon, Note, Progress, Row, TabRow } from "../ui/parts";
 import { Nothing } from "./game";
 import { OthersList } from "./others";
@@ -12,7 +12,7 @@ export function Updates() {
   const s = useApp(), count = s.tools.filter((t) => t.update).length;
   const line = s.checkError ? { sign: "no" as const, text: s.checkError }
     : count ? { sign: "new" as const, text: count === 1 ? "1 update available" : `${count} updates available` }
-    : s.checkedAt ? { sign: "ok" as const, text: "Everything is up to date" } : { sign: "can" as const, text: "Not checked yet" };
+    : s.checkedAt ? { sign: "ok" as const, text: "All tools are up to date" } : { sign: "can" as const, text: "Not checked yet" };
   return (
     <div className="afg-card afg-col">
       <Focusable className="afg-line" flow-children="horizontal">
@@ -20,9 +20,33 @@ export function Updates() {
         {count > 1 && <Button look="go" className="afg-fit" disabled={!!s.busy} onClick={() => void updateAll()}>Update all</Button>}
         <Button className="afg-square" label="Check for updates" disabled={s.checking || !!s.busy} onClick={() => void check(true)}><Icon name="refresh" size={17} /></Button>
       </Focusable>
-      {s.plugin?.update && <Button onClick={() => Navigation.NavigateToExternalWeb(s.plugin!.url)}>Any Frame Gen {s.plugin.latest} is out</Button>}
     </div>
   );
+}
+
+/** A new version of this plugin, installed from here through Decky's own installer. */
+export function PluginUpdate() {
+  const s = useApp(), p = s.plugin, notice = s.notices.plugin;
+  if (!p?.update) return null;
+  return (
+    <div className="afg-card afg-col">
+      <Row line={{ sign: "new", text: `Any Frame Gen ${p.latest} is out. You have ${p.version}` }} />
+      <span className="afg-dim">Your games keep their setup. Decky asks before it installs.</span>
+      {notice && <Note notice={notice} />}
+      {s.busy?.tool === "plugin" && <Progress busy={s.busy} />}
+      <Focusable className="afg-line" flow-children="horizontal">
+        <Button look="go" disabled={!!s.busy || !!s.open} onClick={() => void updatePlugin()}>{s.open ? "Close the game to update" : p.size_mb ? `Update, ${p.size_mb} MB` : "Update"}</Button>
+        <Button className="afg-fit" onClick={() => Navigation.NavigateToExternalWeb(p.url)}>What's new</Button>
+      </Focusable>
+    </div>
+  );
+}
+
+/** Emulators, recomps and other stores on this Deck. */
+function Launchers() {
+  const found = useApp().sources.filter((x) => x.id !== "steam");
+  if (!found.length) return null;
+  return <div className="afg-card afg-col"><h2>Also on this Deck</h2>{found.map((x) => <Row key={x.id} line={sourceLine(x)} />)}</div>;
 }
 
 function Extra({ t }: { t: Tool }) {
@@ -40,7 +64,9 @@ export function ToolsSmall({ go }: { go: (tab: string) => void }) {
   const s = useApp(), g = game();
   return (
     <>
+      <PluginUpdate />
       <Updates />
+      <Launchers />
       <OthersList />
       {s.tools.map((t) => {
         const { state, line } = toolHere(t, g);
@@ -72,7 +98,9 @@ export function ToolsFull() {
   };
   return (
     <div className="afg-col" style={{ gap: 10 }}>
+      <PluginUpdate />
       <Updates />
+      <Launchers />
       <OthersList />
       {s.tools.map((t) => {
         const open = t.games.some((g) => g.appid === s.open), n = t.games.length;

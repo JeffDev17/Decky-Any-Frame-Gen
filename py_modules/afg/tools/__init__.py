@@ -13,7 +13,7 @@ NONE = "none"
 
 def build(paths, github, host) -> Dict[str, Tool]:
     data = paths.runtime / "tools"
-    tools: List[Tool] = [OptiScaler(data, github), Mako(data, github, host, paths.plugins), HelixSR(data, github)]
+    tools: List[Tool] = [OptiScaler(data, github), Mako(data, github, host, paths.plugins, paths.home), HelixSR(data, github)]
     return {t.id: t for t in tools}
 
 

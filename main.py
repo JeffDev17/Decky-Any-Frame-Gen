@@ -48,6 +48,9 @@ class Plugin:
     async def check_updates(self, force=False):
         return await self._run(tools.CheckUpdates, force)
 
+    async def fetch_update(self):
+        return await self._run(tools.FetchUpdate)
+
     async def install_tool(self, tool):
         return await self._run(tools.InstallTool, tool)
 
@@ -87,6 +90,7 @@ class Plugin:
     async def _main(self):
         self.loop = asyncio.get_running_loop()
         await self._run(games.Recover)
+        await asyncio.to_thread(tools.clear_update, self.app.paths.runtime)
         await self._run(others.RecoverTakeOvers)
         try:
             await self.mako.start()

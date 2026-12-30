@@ -20,8 +20,9 @@ const redraw = () => redraws.forEach((f) => f());
 const useRedraw = () => { const [, f] = React.useReducer((n: number) => n + 1, 0); React.useEffect(() => { redraws.add(f); return () => { redraws.delete(f); }; }, []); };
 const Router = { get MainRunningApp() { return lab.open ? { appid: Number(lab.open), display_name: "Game" } : undefined; } };
 w.SteamClient = { Apps: {
-  RegisterForAppDetails(id: number, fn: any) { void post("/launch/get", [String(id)]).then((o) => fn({ strLaunchOptions: o })); return { unregister() {} }; },
-  SetAppLaunchOptions(id: number, options: string) { void post("/launch/set", [String(id), options]); },
+  RegisterForAppDetails(id: number, fn: any) { void post("/launch/get", [String(id)]).then((o) => fn(id > 2 ** 31 ? { strShortcutLaunchOptions: o } : { strLaunchOptions: o })); return { unregister() {} }; },
+  SetAppLaunchOptions(id: number, options: string) { if (id < 2 ** 31) void post("/launch/set", [String(id), options]); },
+  SetShortcutLaunchOptions(id: number, options: string) { if (id > 2 ** 31) void post("/launch/set", [String(id), options]); },
 } };
 
 // ------------------------------------------------------------------ @decky/ui
@@ -64,6 +65,11 @@ w.DFL = {
   Navigation: { Navigate: (r: string) => { if (lab.routes[r]) { lab.view = "full"; redraw(); } }, CloseSideMenus() {}, OpenQuickAccessMenu() { lab.view = "small"; redraw(); }, NavigateToExternalWeb: (u: string) => console.log("[preview] would open", u) },
 };
 
+// Decky's installer question. The preview installs nothing.
+w.DeckyBackend = { call: async (route: string, file: string, name: string, version: string) => {
+  if (route !== "utilities/install_plugin") throw new Error("not in the preview");
+  showModal(h(ConfirmModal, { strTitle: `Update ${name}`, strOKButtonText: "Update", strDescription: `Decky asks here: do you want to update ${name} to ${version}?`, onOK: () => console.log("[preview] would install", file) }));
+} };
 w.DeckyPluginLoader = { uninstallPlugin: (name: string, strTitle: string, strOKButtonText: string, strDescription: string) =>
   showModal(h(ConfirmModal, { strTitle, strOKButtonText, strDescription, onOK: () => void post("/lab/uninstall", [name]) })) };
 
@@ -125,7 +131,7 @@ function Lab() {
   const view = (name: string) => () => { lab.view = name; redraw(); };
   return h(React.Fragment, null, h("b", null, w.demo ? "Demo: sample games, nothing is downloaded" : "Preview"), h("button", { onClick: view("small") }, "Small panel"), h("button", { onClick: view("full") }, "Full screen"),
     h("label", null, "Open game: ", h("select", { id: "open", value: lab.open, onChange: async (e: any) => { const v = e.target.value; await post("/lab/open", [v]); lab.open = v; redraw(); } },
-      h("option", { value: "" }, "none"), games.map((g) => h("option", { key: g.appid, value: g.appid }, g.name)))),
+      h("option", { value: "" }, "none"), games.map((g) => h("option", { key: g.appid, value: g.steam || g.appid }, g.name)))),
     h("button", { onClick: () => post("/lab/updates", [true]) }, "Publish tool updates"),
     h("button", { onClick: () => post("/lab/game_update", [true]) }, "Game update breaks files"),
     h("label", null, h("input", { type: "checkbox", checked: offline, onChange: (e: any) => { setOffline(e.target.checked); void post("/lab/offline", [e.target.checked]); } }), " No internet"),

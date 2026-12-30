@@ -109,9 +109,9 @@ export function Art({ appid, name, w = 30 }: { appid: string; name: string; w?: 
 export function Progress({ busy }: { busy: Busy }) {
   const mb = (n: number) => Math.round(n / 1e6);
   const part = busy.total ? Math.min(100, (busy.done / busy.total) * 100) : 0;
-  const text = busy.stage === "downloading" ? `Downloading ${mb(busy.done)} of ${mb(busy.total)} MB` : busy.stage === "unpacking" ? "Unpacking" : busy.label;
+  const text = busy.stage === "downloading" ? `Downloading ${mb(busy.done)} of ${mb(busy.total)} MB` : busy.stage === "unpacking" ? "Unpacking" : busy.stage === "preparing" ? "Preparing the emulator for MAKO" : busy.label;
   return (
-    <div role="status"><div className="afg-dim">{text}. Don't open the game yet.</div>
+    <div role="status"><div className="afg-dim">{text}{busy.tool === "plugin" ? "" : ". Don't open the game yet."}</div>
       <div className="afg-bar" role="progressbar" aria-valuenow={Math.round(part)}><i className={part ? "" : "afg-idle"} style={part ? { width: `${part}%` } : {}} /></div></div>
   );
 }

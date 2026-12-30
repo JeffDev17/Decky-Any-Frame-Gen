@@ -55,3 +55,12 @@ test("games another plugin set up", () => {
   assert.equal(m.managedBy("3", others), undefined);
   assert.equal(m.managedBy("1", null), undefined);
 });
+test("games from other launchers", () => {
+  const from = (id, name, games, text = "") => ({ id, name, games, text });
+  assert.deepEqual(m.shelves([from("steam", "Steam", 4), from("lutris", "Lutris", 0)]), []);
+  assert.deepEqual(m.shelves([from("steam", "Steam", 4), from("emudeck", "EmuDeck", 1)]).map((x) => x.name), ["All", "Steam 4", "EmuDeck 1"]);
+  assert.deepEqual(m.sourceLine(from("emudeck", "EmuDeck", 1)), { sign: "ok", text: "EmuDeck: 1 game" });
+  assert.equal(m.sourceLine(from("heroic", "Heroic", 0, "Set it there")).sign, "wait");
+  assert.deepEqual(m.kindsOf(game({ source: "steam" })), ["upscaler", "framegen"]);
+  assert.deepEqual(m.kindsOf(game({ source: "emudeck" })), ["framegen"]);
+});

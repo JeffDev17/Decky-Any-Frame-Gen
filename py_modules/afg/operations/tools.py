@@ -1,11 +1,15 @@
 """Installing, updating and removing tools, and looking for new versions."""
 from __future__ import annotations
 
+import json
+import shutil
 import time
+import zipfile
+from pathlib import Path
 from typing import Any, Dict
 
 from ..infrastructure import files
-from ..infrastructure.github import is_newer
+from ..infrastructure.github import Release, precedence
 from ..result import AfgError, Result
 from ..tools.base import FRAMEGEN, UPSCALER, Tool
 from .base import Operation
@@ -13,17 +17,24 @@ from .games import ApplySetup
 
 PLUGIN_REPO = "JeffDev17/Decky-Any-Frame-Gen"
 PLUGIN_PAGE = "https://github.com/JeffDev17/Decky-Any-Frame-Gen/releases"
+PLUGIN_NAME = "Any Frame Gen"
+PLUGIN_FILE = r".*any-frame-gen.*\.zip"
 CHECK_EVERY = 6 * 60 * 60
+
+
+def newer_plugin(latest: str, current: str) -> bool:
+    return bool(latest and precedence(latest) > precedence(current))
 
 
 class ListTools(Operation):
     def perform(self) -> Result:
         checked = files.read_json(self.app.paths.runtime / "checked.json", {})
-        latest = checked.get("plugin", "")
+        found = checked.get("release") or {}
+        latest = found.get("version", "")
         return Result.success(
             tools=[self._show(t) for t in self.app.tools.values()],
-            plugin={"version": self.app.version, "latest": latest, "url": PLUGIN_PAGE,
-                    "update": bool(latest and is_newer(latest, self.app.version))},
+            plugin={"version": self.app.version, "latest": latest, "url": found.get("notes_url") or PLUGIN_PAGE,
+                    "size_mb": found.get("size", 0) // 1000000, "update": newer_plugin(latest, self.app.version)},
             checked_at=checked.get("at", 0), check_error=checked.get("error", ""))
 
     def _show(self, tool: Tool) -> Dict[str, Any]:
@@ -35,7 +46,7 @@ class ListTools(Operation):
         records = self.app.store.records()
         return dict(status, id=tool.id, name=tool.name, kind=tool.kind, about=tool.about, combines=tool.combines,
                     size_mb=tool.size_mb, page="https://github.com/" + tool.repo,
-                    games=[{"appid": a, "name": r.get("name", a)} for a, r in records.items()
+                    games=[{"appid": a, "name": r.get("name", a), "keep": r.get("keep", "steam")} for a, r in records.items()
                            if tool.id in r.get("tools", [])])
 
 
@@ -47,22 +58,66 @@ class CheckUpdates(Operation):
         seen = files.read_json(path, {})
         if not force and time.time() - seen.get("at", 0) < CHECK_EVERY:
             return Result.success(checked=False)
-        errors, plugin = {}, seen.get("plugin", "")
+        errors, release = {}, seen.get("release")
         for tool in self.app.tools.values():
             try:
                 tool.check_latest()
             except AfgError as error:
                 errors[tool.id] = error.message
         try:
-            plugin = self.app.github.latest(PLUGIN_REPO, r".*any-frame-gen.*\.zip").version
+            # Someone on a test version hears about the next test version, everyone else only about finished ones.
+            release = self.app.github.latest(PLUGIN_REPO, PLUGIN_FILE, "-" in self.app.version).to_dict()
         except AfgError:
             pass                                    # no published release yet
         message = "" if len(errors) < len(self.app.tools) else next(iter(errors.values()))
         files.write_json(path, {"at": seen.get("at", 0) if message else int(time.time()),
-                                "plugin": plugin, "error": message})
+                                "release": release, "error": message})
         if message:
             return Result.failure("offline", message)
         return Result.success(checked=True, errors=errors)
+
+
+class FetchUpdate(Operation):
+    """Downloads the plugin's own new version and checks it. Decky then installs that file: it removes the
+    old version before it looks at the new one, so a bad download must never get that far."""
+    changes_things = True
+
+    def perform(self) -> Result:
+        found = files.read_json(self.app.paths.runtime / "checked.json", {}).get("release")
+        if not found or not newer_plugin(found.get("version", ""), self.app.version):
+            raise AfgError("no_release", "This is already the newest version.")
+        release = Release(**found)
+        if not release.sha256:
+            raise AfgError("bad_package", "GitHub has no checksum for this version, so it was not used.")
+        folder = clear_update(self.app.paths.runtime)
+        folder.mkdir(parents=True)
+        if shutil.disk_usage(folder).free < release.size * 4:
+            raise AfgError("no_space", "Not enough free space. The update needs about %d MB." % (release.size * 4 // 1000000))
+        target = folder / "any-frame-gen.zip"
+        self.app.github.download(release, target, lambda done, total: self.app.emit("progress", "plugin", "downloading", done, total))
+        self._check(target)
+        return Result.success(file="file://%s" % target, name=PLUGIN_NAME, version=release.version, sha256=files.sha256(target))
+
+    @staticmethod
+    def _check(path: Path) -> None:
+        try:
+            with zipfile.ZipFile(path) as package:
+                names = package.namelist()
+                plugin = json.loads(package.read("any-frame-gen/plugin.json"))
+                info = json.loads(package.read("any-frame-gen/package.json"))
+            good = plugin["name"] == PLUGIN_NAME and info["type"] == "module" and \
+                {"any-frame-gen/main.py", "any-frame-gen/dist/index.js"} <= set(names) and \
+                all(n.startswith("any-frame-gen/") and ".." not in n.split("/") for n in names)
+        except (KeyError, ValueError, OSError, zipfile.BadZipFile):
+            good = False
+        if not good:
+            raise AfgError("bad_package", "The new version is packed differently than expected, so it was not used.")
+
+
+def clear_update(runtime: Path) -> Path:
+    folder = runtime / "update"
+    shutil.rmtree(folder, ignore_errors=True)
+    return folder
 
 
 class InstallTool(Operation):

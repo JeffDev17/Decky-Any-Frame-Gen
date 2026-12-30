@@ -2,8 +2,8 @@
 import { useEffect, useReducer } from "react";
 import { addEventListener, removeEventListener } from "@decky/api";
 import * as backend from "./backend";
-import type { GameDetail, GameRow, Kind, Others, PluginInfo, Setup, Tool } from "./backend";
-import { readLaunchOptions, runningGame, writeLaunchOptions } from "./steam";
+import type { GameDetail, GameRow, Keep, Kind, Others, PluginInfo, Setup, Source, Tool } from "./backend";
+import * as steam from "./steam";
 
 export interface Notice { good: boolean; text: string }
 export interface Busy { label: string; tool: string; stage: string; done: number; total: number }
@@ -12,7 +12,7 @@ export const state = {
   loaded: false, tools: [] as Tool[], plugin: null as PluginInfo | null, checkedAt: 0, checkError: "", checking: false,
   games: [] as GameRow[], open: "", chosen: "", details: {} as Record<string, GameDetail>,
   drafts: {} as Record<string, Setup>, notices: {} as Record<string, Notice>, busy: null as Busy | null,
-  tab: "game", error: "", others: null as Others | null, looking: false,
+  tab: "game", error: "", others: null as Others | null, looking: false, sources: [] as Source[], shelf: "",
 };
 const watchers = new Set<() => void>();
 export function set(change: Partial<typeof state>) { Object.assign(state, change); watchers.forEach((w) => w()); }
@@ -28,6 +28,22 @@ const say = (key: string, good: boolean, text: string) => set({ notices: { ...st
 const hush = (key: string) => { const { [key]: _, ...rest } = state.notices; set({ notices: rest }); };
 const words = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
+/** A game's launch options, wherever they are kept. A launcher's own ones never pass through here. */
+const keepOf = (appid: string): Keep => state.games.find((g) => g.appid === appid)?.keep ?? "steam";
+const readLaunchOptions = async (appid: string) => {
+  const keep = keepOf(appid);
+  return keep === "own" ? "" : steam.readLaunchOptions(appid, keep === "shortcut");
+};
+const writeLaunchOptions = async (appid: string, options: string) => {
+  const keep = keepOf(appid);
+  if (keep !== "own") await steam.writeLaunchOptions(appid, options, keep === "shortcut");
+};
+/** The open game by our id: Steam knows some games under another one. */
+const runningGame = () => {
+  const id = steam.runningGame();
+  return (id && state.games.find((g) => g.steam === id)?.appid) || id;
+};
+
 export async function refresh() {
   try {
     const [tools, games] = await Promise.all([backend.listTools(), backend.listGames()]);
@@ -35,7 +51,8 @@ export async function refresh() {
     const open = games.data.running.find((a) => games.data.games.some((g) => g.appid === a)) ?? "";
     const known = games.data.games.some((g) => g.appid === state.chosen);
     set({ tools: tools.data.tools, plugin: tools.data.plugin, checkedAt: tools.data.checked_at, checkError: tools.data.check_error,
-      games: games.data.games, open: runningGame() || open, error: "", loaded: true, chosen: known ? state.chosen : "" });
+      games: games.data.games, sources: games.data.sources });
+    set({ open: runningGame() || open, error: "", loaded: true, chosen: known ? state.chosen : "" });
     if (!state.chosen) {
       const first = state.games.find((g) => g.appid === state.open) ?? state.games.find((g) => g.status !== "none") ?? state.games[0];
       if (first) set({ chosen: first.appid });
@@ -142,12 +159,14 @@ export const takeOver = (appids: string[]) => working("Taking over", "", async (
   await findOthers();
 });
 
-async function undo(appid: string): Promise<string> {
-  const before = await readLaunchOptions(appid);
+async function undo(appid: string, keep = keepOf(appid)): Promise<string> {
+  // An added game that left Steam has no launch options any more: only our record of it goes.
+  const gone = keep !== "steam" && !state.games.some((g) => g.appid === appid);
+  const before = gone ? "" : await readLaunchOptions(appid);
   const answer = await backend.restoreGame(appid, before);
   if (!answer.ok) return answer.message;
   const after = answer.data.launch_options;
-  if (after !== undefined && after !== before) await writeLaunchOptions(appid, after);
+  if (!gone && after !== undefined && after !== before) await writeLaunchOptions(appid, after);
   forget(appid);
   return "";
 }
@@ -167,12 +186,22 @@ export const install = (t: Tool) => working(t.installed ? "Updating" : "Installi
   if (updated.length) say(t.id, true, `Up to date, also in ${updated.join(", ")}`);
 });
 
+/** The plugin's own update: downloaded and checked here, then Decky asks and installs it. */
+export const updatePlugin = () => working("Checking", "plugin", async () => {
+  hush("plugin");
+  const answer = await backend.fetchUpdate();
+  if (!answer.ok) return say("plugin", false, answer.message);
+  const { file, name, version, sha256 } = answer.data;
+  if (!await steam.askDeckyToUpdate(file, name, version, sha256).catch(() => false))
+    say("plugin", false, "Decky could not open its installer. Install the ZIP from the release page.");
+});
+
 export const updateAll = async () => { for (const t of state.tools.filter((x) => x.update)) await install(t); };
 
 export const remove = (t: Tool) => working("Removing", t.id, async () => {
   hush(t.id);
   for (const g of t.games) {
-    const problem = await undo(g.appid).catch(words);
+    const problem = await undo(g.appid, g.keep).catch(words);
     if (problem) return say(t.id, false, `${g.name}: ${problem}`);
   }
   const answer = await backend.removeTool(t.id);

@@ -1,5 +1,5 @@
 // What the screens say, worked out from the data. No React here, so it is tested on its own.
-import type { GameDetail, GameRow, GameStatus, Kind, Option, Others, Setup, Tool } from "./backend";
+import type { GameDetail, GameRow, GameStatus, Kind, Option, Others, Setup, Source, Tool } from "./backend";
 
 export type Sign = "ok" | "can" | "get" | "wait" | "no" | "off" | "new";
 export interface Line { sign: Sign; text: string }
@@ -40,6 +40,17 @@ export function rowLine(game: GameRow, draft: Setup | undefined, running: string
   return { sign: game.status === "none" ? "can" : "ok", text: game.appid === running ? "Playing now" : setupName(game.setup, tools) };
 }
 
+/** Shelves for the list of games: one per source that has any. No shelves when everything is from Steam. */
+export function shelves(sources: Source[]): { id: string; name: string }[] {
+  const full = sources.filter((s) => s.games);
+  return full.length < 2 ? [] : [{ id: "", name: "All" }, ...full.map((s) => ({ id: s.id, name: `${s.name} ${s.games}` }))];
+}
+/** Other launchers on this Deck, and whether anything is left to do for them. */
+export const sourceLine = (s: Source): Line => s.text ? { sign: "wait", text: `${s.name}. ${s.text}` } : { sign: "ok", text: `${s.name}: ${count(s.games)}` };
+/** Only the halves of a setup where this game has a choice. */
+export const kindsOf = (game: GameDetail): Kind[] =>
+  game.source === "steam" ? ["upscaler", "framegen"] : ["framegen"];
+
 export const count = (n: number) => (n === 1 ? "1 game" : `${n} games`);
 /** Who set a game up instead of us: undefined for nobody, "" when it can't be told. */
 export const managedBy = (appid: string, others: Others | null) => others?.games.find((g) => g.appid === appid)?.who;
@@ -63,7 +74,7 @@ export function applyButton(game: GameDetail, draft: Setup, tools: Tool[], open:
 
 export function steps(game: GameDetail, draft: Setup, tools: Tool[]): Line[] {
   const used = toolsOf(draft), same = sameSetup(draft, game.setup);
-  if (!used.length) return [same ? STATUS.none : { sign: "wait", text: "Will go back to the original files" }];
+  if (!used.length) return [same ? STATUS.none : { sign: "wait", text: game.source === "steam" ? "Will go back to the original files" : "Will go back to how it was" }];
   const absent = missing(draft, tools), files = used.some((t) => t !== "mako");
   const reason = [option(game, "upscaler", draft.upscaler), option(game, "framegen", draft.framegen)].find((o) => o?.level === "maybe")?.reason;
   const fetched = absent.filter((t) => t.size_mb);
@@ -73,7 +84,7 @@ export function steps(game: GameDetail, draft: Setup, tools: Tool[]): Line[] {
   if (files) out.push(same && game.status !== "none" ? { sign: "ok", text: "Original files kept safe" } : { sign: "can", text: "Original files will be kept" });
   out.push(same ? STATUS[game.status] : { sign: "wait", text: "Not applied yet" });
   if (reason) out.push({ sign: "wait", text: reason });
-  if (same && game.hint) out.push({ sign: "can", text: game.hint });
+  if (same && game.hint && game.source === "steam") out.push({ sign: "can", text: game.hint });
   return out;
 }
 

@@ -214,7 +214,7 @@ class Operations(DeckCase):
         def tool(tool_id):
             return next(t for t in self.ok(tools.ListTools(self.app)())["tools"] if t["id"] == tool_id)
         options = self.ok(self.apply("10", "optiscaler", "mako"))["launch_options"]
-        self.assertEqual(("0.9.4", False, [{"appid": "10", "name": "Cyber"}]),
+        self.assertEqual(("0.9.4", False, [{"appid": "10", "name": "Cyber", "keep": "steam"}]),
                          tuple(tool("optiscaler")[k] for k in ("version", "update", "games")))
         self.github.versions["optiscaler/OptiScaler"] = "0.10.0"
         self.ok(tools.CheckUpdates(self.app)(True))

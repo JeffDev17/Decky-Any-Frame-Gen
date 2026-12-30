@@ -9,13 +9,23 @@ const ok = (data: object) => ({ ok: true, data: copy(data), code: "", message: "
 const no = (code: string, message: string) => ({ ok: false, data: {}, code, message });
 const plain = (): Setup => ({ upscaler: "none", framegen: "none" });
 
-const game = (appid: string, name: string, features: string[], more = {}) => ({ appid, name, features, setup: plain(), status: "none", anticheat: false, windows: true, versions: {} as Record<string, string>, values: {} as Record<string, string>, ...more });
+const game = (appid: string, name: string, features: string[], more = {}) => ({ appid, name, features, setup: plain(), status: "none", anticheat: false, windows: true, versions: {} as Record<string, string>, values: {} as Record<string, string>, source: "steam", detail: "", steam: appid, keep: "steam", notes: [] as string[], blocked: "", ...more });
+const added = (appid: string, name: string, source: string, detail: string, more = {}) => game(appid, name, [], { source, detail, keep: "shortcut", ...more });
+const dolphin = { notes: ["Dolphin is a Flatpak app, so MAKO loads in everything it runs", "In Dolphin's graphics settings, choose Vulkan"] };
+const recomp = { keep: "own", steam: "", notes: ["If nothing changes, choose Vulkan in the game's graphics settings"] };
+const heroic = "Set MAKO inside Heroic: the game's Settings > Advanced > Wrapper, enter /home/deck/.local/bin/mako-run";
 const games = [
   game("1091500", "Cyberpunk 2077", ["dlss", "dlssg", "fsr31", "xess"]), game("870780", "Control Ultimate Edition", ["dlss"]),
   game("1245620", "ELDEN RING", [], { anticheat: true }), game("1203620", "Enshrouded", ["dlss"]),
   game("1551360", "Forza Horizon 5", ["dlss"], { anticheat: true }), game("367520", "Hollow Knight", [], { windows: false }),
   game("2050650", "Resident Evil 4", ["dlss"]),
-  game("2124490", "SILENT HILL 2", ["dlss"]), game("1817070", "Marvel's Spider-Man Remastered", ["dlss", "xess"]), game("1716740", "Starfield", ["dlss"])];
+  game("2124490", "SILENT HILL 2", ["dlss"]), game("1817070", "Marvel's Spider-Man Remastered", ["dlss", "xess"]), game("1716740", "Starfield", ["dlss"]),
+  added("3000000001", "Super Mario Sunshine", "emudeck", "Dolphin", dolphin), added("3000000002", "Metroid Prime", "emudeck", "Dolphin", dolphin),
+  added("3000000003", "Shadow of the Colossus", "emudeck", "PCSX2", { notes: ["In PCSX2's graphics settings, choose Vulkan"] }),
+  added("10000000001", "Zelda 64: Recompiled", "recomp", "Recomp", recomp), added("10000000002", "Sonic Unleashed Recompiled", "recomp", "Recomp", recomp),
+  added("3000000004", "Hades", "heroic", "Heroic", { blocked: heroic }), added("3000000005", "Celeste", "other", "Added to Steam")];
+const sources = [["steam", "Steam", ""], ["emudeck", "EmuDeck", ""], ["recomp", "RecompLauncher", ""], ["heroic", "Heroic", heroic], ["other", "Other", ""]];
+const self = { version: "0.1.0-beta.4", latest: "", update: false, url: "https://github.com/JeffDev17/Decky-Any-Frame-Gen/releases", size_mb: 28 };
 const theirs: Record<string, string> = { "1716740": "Decky Framegen", "2124490": "Decky Framegen", "2050650": "" }, held: Record<string, string> = {};
 const others = { hidden: false, plugin: true };
 const tool = (id: string, name: string, kind: string, about: string, combines: string, size_mb: number, latest: string) => ({ id, name, kind, about, combines, size_mb, latest, installed: false, version: "", notice: "", page: "" });
@@ -36,7 +46,7 @@ const controls = [
 
 let open = "", offline = false, checked = Date.now() / 1000;
 const managed = "WINEDLLOVERRIDES=dxgi=n,b SteamDeck=0 %command%";
-const launch: Record<string, string> = { "1716740": managed, "2124490": managed }, events: unknown[][] = [];
+const launch: Record<string, string> = { "3000000001": 'vblank_mode=0 %command% -b -e "/roms/gc/Sunshine.iso"', "3000000002": 'vblank_mode=0 %command% -b -e "/roms/gc/Prime.iso"', "3000000003": '-batch -fullscreen "/roms/ps2/SotC.iso"', "1716740": managed, "2124490": managed }, events: unknown[][] = [];
 const find = (id: string) => games.find((g) => g.appid === id)!;
 const used = (s: Setup) => [s.upscaler, s.framegen].filter((x) => x !== "none").flatMap((x) => x.split("+"));
 const status = (g: (typeof games)[0]) => g.status === "active" && used(g.setup).some((t) => tools.find((x) => x.id === t)!.version !== g.versions[t]) ? "outdated" : g.status;
@@ -51,7 +61,9 @@ async function get(id: string) {
   t.installed = true; t.version = t.latest;
 }
 function support(g: (typeof games)[0], tool: string, inside: boolean) {
+  if (tool === "mako" && g.blocked) return ["no", g.blocked];
   if (tool === "mako" || tool === "none") return ["ok", ""];
+  if (g.source !== "steam") return ["no", "Only for games installed through Steam"];
   if (!g.windows) return ["no", "No Windows program found in this game's folder"];
   if (g.anticheat) return ["no", "Has anti-cheat. Changing its files can get an account banned"];
   if (g.appid in theirs) return ["no", "OptiScaler was already added by something else"];
@@ -59,9 +71,10 @@ function support(g: (typeof games)[0], tool: string, inside: boolean) {
   return ["ok", ""];
 }
 const calls: Record<string, (...a: any[]) => any> = {
-  list_tools: () => ok({ tools: tools.map((t) => ({ ...t, update: t.installed && t.version !== t.latest, games: games.filter((g) => used(g.setup).includes(t.id)).map(({ appid, name }) => ({ appid, name })) })),
-    plugin: { version: "0.1.0", latest: "", update: false, url: "" }, checked_at: checked, check_error: "" }),
-  list_games: () => ok({ games: games.map((g) => ({ appid: g.appid, name: g.name, setup: g.setup, status: status(g) })), running: open ? [open] : [] }),
+  list_tools: () => ok({ tools: tools.map((t) => ({ ...t, update: t.installed && t.version !== t.latest, games: games.filter((g) => used(g.setup).includes(t.id)).map(({ appid, name, keep }) => ({ appid, name, keep })) })),
+    plugin: self, checked_at: checked, check_error: "" }),
+  list_games: () => ok({ games: games.map((g) => ({ appid: g.appid, name: g.name, source: g.source, detail: g.detail, steam: g.steam, keep: g.keep, setup: g.setup, status: status(g) })), running: open ? [open] : [],
+    sources: sources.map(([id, name, text]) => ({ id, name, text, games: games.filter((g) => g.source === id).length })) }),
   async check_updates(force: boolean) { if (force) await wait(500); if (offline) return no("offline", "Could not reach GitHub. Check the internet connection."); checked = Date.now() / 1000; return ok({ checked: true }); },
   show_game(id: string) {
     const g = find(id), option = (o: string) => { const list = o === "none" ? [] : o.split("+"), [level, reason] = support(g, list.at(-1) ?? "none", list.length > 1); return { id: o, tools: list, level, reason }; };
@@ -76,6 +89,8 @@ const calls: Record<string, (...a: any[]) => any> = {
     await wait(500);
     g.setup = next; g.status = used(next).length ? "active" : "none"; versions(g);
     const parts = [/opti/.test(upscaler) && `WINEDLLOVERRIDES="${g.values.proxy || "dxgi"}=n,b"`, framegen === "mako" && "~/.local/bin/mako-run"].filter(Boolean);
+    if (g.keep === "own") return ok({});
+    if (g.source !== "steam") { const had = (launch[id] ?? "").replace(/\S*mako-run /, ""), full = had.includes("%command%") ? had : `%command% ${had}`.trim(); return ok({ launch_options: parts.length ? full.replace("%command%", "/home/deck/.local/bin/mako-run %command%") : had }); }
     return ok({ launch_options: parts.length ? [...parts, "%command%"].join(" ") + (id in held ? " -nointro" : "") : "" });
   },
   find_others: () => ok({ hidden: others.hidden, games: Object.entries(theirs).map(([appid, who]) => ({ appid, name: find(appid).name, who })),
@@ -84,7 +99,12 @@ const calls: Record<string, (...a: any[]) => any> = {
   async take_over(id: string) { await wait(500); held[id] = theirs[id]; delete theirs[id]; return ok({ launch_options: "-nointro", setup: { upscaler: "optiscaler", framegen: "none" }, verify: false }); },
   give_back(id: string) { theirs[id] = held[id]; return ok({}); },
   settle: () => ok({}),
-  async restore_game(id: string) { await wait(400); Object.assign(find(id), { setup: plain(), status: "none" }); return ok({ launch_options: "", left: [] }); },
+  async restore_game(id: string) { await wait(400); const g = find(id); Object.assign(g, { setup: plain(), status: "none" }); return ok(g.keep === "own" ? { left: [] } : { launch_options: g.source === "steam" ? "" : launch[id].replace(/\S*mako-run /, ""), left: [] }); },
+  async fetch_update() {
+    if (offline) return no("offline", "The download failed. Check the internet connection and free space.");
+    for (let i = 1; i <= 8; i++) { events.push(["progress", "plugin", "downloading", 3.5e6 * i, 28e6]); await wait(150); }
+    return ok({ file: "file:///demo", name: "Any Frame Gen", version: self.latest, sha256: "" });
+  },
   async install_tool(id: string) {
     await get(id);
     const using = games.filter((g) => used(g.setup).includes(id)), names = (list: typeof games) => list.map((g) => g.name);
@@ -106,7 +126,7 @@ function makoCall(name: string, args: any[]) {
 const lab: Record<string, (value: any) => void> = {
   uninstall: () => { others.plugin = false; },
   open: (id) => { open = id; }, offline: (on) => { offline = on; },
-  updates: () => { tools[0].latest = "0.9.5"; tools[2].latest = "3.5.0"; },
+  updates: () => { tools[0].latest = "0.9.5"; tools[2].latest = "3.5.0"; Object.assign(self, { latest: "0.1.0-beta.99", update: true }); },
   game_update: () => games.forEach((g) => { if (g.setup.upscaler !== "none") g.status = "damaged"; }),
 };
 (window as any).demo = {

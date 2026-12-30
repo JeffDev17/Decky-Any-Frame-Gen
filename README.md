@@ -18,6 +18,8 @@
 - **Clear signs.** Installed, not installed, in use, waiting to be applied, not possible in this game and why.
 - **Easy updates.** Each tool shows *up to date* or *update available*. One tap updates the tool and the closed games that use it.
 - **Two views.** A small panel to use while playing, and a full screen with every option. L1 and R1 change tabs.
+- **More than Steam's own games.** Emulator games from EmuDeck, recomps from RecompLauncher and other non-Steam games are listed too, and can use MAKO.
+- **Updates itself.** When a new version is out, the plugin shows it, downloads and checks it, and Decky asks before installing.
 - **MAKO's own panel, built in.** Unchanged, with all of its controls.
 
 <p align="center">
@@ -44,6 +46,19 @@
 | HelixSR on its own | Yes | Yes |
 
 HelixSR runs inside OptiScaler or on its own, never both in one game. The plugin only offers combinations that fit.
+
+## Emulators, recomps and other launchers
+
+These games can use MAKO. OptiScaler and HelixSR stay limited to games installed through Steam.
+
+| Where the game comes from | How it is found | How MAKO gets in |
+| --- | --- | --- |
+| [EmuDeck](https://github.com/dragoonDorise/EmuDeck) | Games added with Steam ROM Manager | The game's launch options in Steam. A Flatpak emulator is also prepared as a whole, so MAKO loads in everything it runs |
+| [RecompLauncher](https://github.com/elripalda/RecompLauncher) | Its own library, also games that are not in Steam | The game's launch options inside RecompLauncher, which has to be closed. Its Flatpak version can't start MAKO |
+| Heroic and Lutris | Games added to Steam | Set inside the launcher. The plugin shows where |
+| Other non-Steam games | Steam's list | The game's launch options in Steam |
+
+MAKO needs Vulkan, so choose it in the emulator's or game's graphics settings. This part was tested on a pretend Deck, not yet with every emulator.
 
 ## Install
 
@@ -112,6 +127,7 @@ py_modules/afg/
   operations/              what the user can do; each answers with a Result
   tools/base.py            the contract every tool follows
   tools/<tool>/            one folder per tool
+  launchers/               where games come from: one class per launcher
   infrastructure/          GitHub, Steam library, launch options, archives
 src/                       screens (React); model.ts holds the rules, state.ts the actions
 preview/                   the pretend Steam and Deck

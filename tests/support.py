@@ -1,6 +1,7 @@
 """A pretend Steam Deck in a temporary folder."""
 import json
 import logging
+import struct
 import sys
 import tempfile
 import unittest
@@ -25,7 +26,7 @@ class FakeGitHub:
         self.versions = {"optiscaler/OptiScaler": "0.9.4", "lonewolf0622/HelixSR": "3.4.1", "eugeniosegala/MAKO": "5.9.0"}
         self.offline = self.broken = False
 
-    def latest(self, repo, asset):
+    def latest(self, repo, asset, early=False):
         if self.offline:
             raise AfgError("offline", "Could not reach GitHub.")
         if repo not in self.versions:
@@ -54,6 +55,7 @@ class FakeHost:
     def __init__(self):
         self.installed, self.calls = False, []
         self.engine, self.old = "5.9.0", False
+        self.flatpaks, self.extensions = {}, set()      # app -> prepared
 
     def call(self, method, *args, timeout=0):
         self.calls.append(method)
@@ -61,16 +63,44 @@ class FakeHost:
             return {"installed": self.installed, "installed_engine_version": self.engine if self.installed else None,
                     "expected_engine_version": "5.9.0", "engine_update_required": self.old,
                     "host_architecture_supported": True}
+        if method == "get_flatpak_apps":
+            return {"success": True, "apps": [{"app_id": a, "app_name": a, "runtime_version": "25.08",
+                    "has_filesystem_override": on, "has_required_env_override": on} for a, on in self.flatpaks.items()]}
+        if method == "check_flatpak_extension_status":
+            return {"success": True, "installed_25_08": "25.08" in self.extensions}
+        if method == "install_flatpak_extension":
+            self.extensions.add(args[0])
+            return {"success": True}
+        if method.endswith("_flatpak_app_override"):
+            self.flatpaks[args[0]] = method.startswith("set")
+            return {"success": True}
         self.installed = method == "install_mako"
         return {"success": True}
 
 
 class FakeProcesses:
     def __init__(self):
-        self.open = set()
+        self.open, self.programs = set(), set()
 
     def running_apps(self):
         return self.open
+
+    def is_open(self, program):
+        return program in self.programs
+
+
+def binary_vdf(node):
+    """Writes the format Steam uses for shortcuts.vdf."""
+    out = b""
+    for key, value in node.items():
+        name = key.encode() + b"\0"
+        if isinstance(value, dict):
+            out += b"\0" + name + binary_vdf(value)
+        elif isinstance(value, int):
+            out += b"\2" + name + struct.pack("<I", value)
+        else:
+            out += b"\1" + name + value.encode() + b"\0"
+    return out + b"\x08"
 
 
 class DeckCase(unittest.TestCase):
@@ -101,6 +131,33 @@ class DeckCase(unittest.TestCase):
         (self.steam / ("steamapps/appmanifest_%s.acf" % appid)).write_text(
             '"AppState"\n{\n "appid" "%s"\n "name" "%s"\n "installdir" "%s"\n "buildid" "1"\n}' % (appid, name, name))
         return folder
+
+    def add_shortcuts(self, *shortcuts):
+        """(appid, name, exe, options) as non-Steam games."""
+        entries = {str(i): {"appid": int(a), "AppName": n, "Exe": e, "LaunchOptions": o, "LastPlayTime": 0,
+                            "tags": {"0": "x"}} for i, (a, n, e, o) in enumerate(shortcuts)}
+        path = self.steam / "userdata/42/config/shortcuts.vdf"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(binary_vdf({"shortcuts": entries}))
+
+    def add_script(self, name, text):
+        path = self.home / "Emulation/tools/launchers" / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        (self.home / ".config/EmuDeck").mkdir(parents=True, exist_ok=True)
+        path.write_text(text)
+        return '"%s"' % path
+
+    def add_recomps(self, **args):
+        """id=launch options, in RecompLauncher's own library."""
+        library = self.home / ".local/share/com.recomplauncher.app/library.json"
+        installed = {}
+        for key, options in args.items():
+            (self.home / "Games/Recomp Library" / key).mkdir(parents=True, exist_ok=True)
+            installed[key] = {"id": key, "name": key.title(), "path": str(self.home / "Games/Recomp Library" / key),
+                              "args": options, "played_secs": 7, "sessions": [[1, 2]]}
+        library.parent.mkdir(parents=True, exist_ok=True)
+        library.write_text(json.dumps({"format": 9, "installed": installed, "settings": {"name": "é"}}))
+        return library
 
     def snapshot(self, folder):
         return {p.relative_to(folder).as_posix(): p.read_bytes() for p in folder.rglob("*") if p.is_file()}

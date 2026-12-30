@@ -7,7 +7,7 @@ import subprocess
 import time
 from dataclasses import asdict, dataclass
 from pathlib import Path
-from typing import Any, Callable, Dict, List, Optional
+from typing import Any, Callable, Dict, List, Optional, Tuple
 
 from ..result import AfgError
 from . import files, process
@@ -40,6 +40,12 @@ def is_newer(candidate: str, current: str) -> bool:
     return version_key(candidate) > version_key(current)
 
 
+def precedence(version: str) -> Tuple[List[int], bool, List[int]]:
+    """Order of this plugin's own versions, where 1.0.0-beta.2 comes before 1.0.0."""
+    main, _, early = version.partition("-")
+    return version_key(main), not early, [int(n) for n in re.findall(r"\d+", early)]
+
+
 class GitHub:
     API = "https://api.github.com/repos/%s/releases?per_page=15"
 
@@ -55,19 +61,27 @@ class GitHub:
         except ValueError:
             raise AfgError("github", "GitHub gave an answer that could not be read.")
 
-    def latest(self, repo: str, asset: str) -> Release:
-        """Newest stable release that has a file named like the pattern `asset`."""
+    def latest(self, repo: str, asset: str, early: bool = False) -> Release:
+        """Newest stable release that has a file named like the pattern `asset`. `early` counts test versions too."""
+        found = self._releases(repo, asset, early)
+        if not found:
+            raise AfgError("no_release", "No usable release was found on GitHub.")
+        return max(found, key=lambda r: precedence(r.version)) if early else found[0]
+
+    def _releases(self, repo: str, asset: str, early: bool) -> List[Release]:
+        out = []
         for item in self.fetch_json(self.API % repo):
-            if item.get("draft") or item.get("prerelease"):
+            if item.get("draft") or (item.get("prerelease") and not early):
                 continue
             for a in item.get("assets", []):
                 if re.fullmatch(asset, a.get("name", ""), re.I):
                     digest = a.get("digest") or ""
-                    return Release(_version(item.get("tag_name")), a["browser_download_url"],
-                                   int(a.get("size") or 0),
-                                   digest[7:].lower() if digest.startswith("sha256:") else "",
-                                   item.get("html_url", ""))
-        raise AfgError("no_release", "No usable release was found on GitHub.")
+                    out.append(Release(_version(item.get("tag_name")), a["browser_download_url"],
+                                       int(a.get("size") or 0),
+                                       digest[7:].lower() if digest.startswith("sha256:") else "",
+                                       item.get("html_url", "")))
+                    break
+        return out
 
     def download(self, release: Release, target: Path, progress: Optional[Progress] = None) -> None:
         if not release.url.startswith("https://github.com/"):

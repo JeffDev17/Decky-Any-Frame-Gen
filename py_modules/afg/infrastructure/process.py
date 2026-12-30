@@ -40,8 +40,23 @@ class Processes:
             except OSError:
                 continue
             for item in data.split(b"\0"):
-                if item.startswith(b"SteamAppId="):
-                    value = item[11:].decode("ascii", "replace")
-                    if value.isdigit() and value != "0":
-                        found.add(value)
+                name, _, raw = item.partition(b"=")
+                value = raw.decode("ascii", "replace")
+                if name not in (b"SteamAppId", b"SteamGameId") or not value.isdigit():
+                    continue
+                number = int(value)
+                if name == b"SteamGameId":          # a shortcut has its id in the upper half
+                    number = number >> 32 if number >> 63 else 0
+                if number:
+                    found.add(str(number))
         return found
+
+    def is_open(self, program: str) -> bool:
+        """Whether a program is running, by the start of its name (Linux keeps 15 letters)."""
+        for path in self.proc.glob("[0-9]*/comm"):
+            try:
+                if path.read_text("utf-8", "replace").strip().lower().startswith(program):
+                    return True
+            except OSError:
+                continue
+        return False

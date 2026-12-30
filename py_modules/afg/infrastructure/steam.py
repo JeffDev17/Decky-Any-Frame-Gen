@@ -60,6 +60,20 @@ class Game:
     name: str
     folder: Path
     build: str = ""
+    # For games that did not come from Steam's store (see afg/launchers).
+    source: str = "steam"
+    detail: str = ""            # the emulator, or what kind of game it is
+    steam: str = ""             # its id in Steam, "" when Steam doesn't have it
+    keep: str = "steam"         # who keeps the launch options: "steam", "shortcut" (also Steam) or "own"
+    own_id: str = ""            # its id in a launcher that keeps them
+    flatpak: str = ""           # the Flatpak app it runs in
+    blocked: str = ""           # why MAKO can't start from here
+    unsure: str = ""            # why it might not work
+    hint: str = ""              # what to choose inside the game
+
+    def __post_init__(self) -> None:
+        if not self.steam and self.keep != "own":
+            self.steam = self.appid
 
 
 @dataclass

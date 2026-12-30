@@ -46,6 +46,7 @@ export const css = `
 .afg-full .afg-body{flex:1;min-height:0;overflow-y:auto;padding:14px 20px 20px}
 .afg .afg-key{padding:2px 7px;border-radius:5px;background:#22352b;font-weight:700;font-size:11px}
 .afg .afg-gamegrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) 230px;gap:14px;align-items:start}
+.afg .afg-gamegrid.afg-one{grid-template-columns:minmax(0,1fr) 300px}
 .afg .afg-toolgrid{display:grid;grid-template-columns:34px minmax(0,1fr) 210px 130px;gap:14px;align-items:center}
 .afg .afg-setting{display:flex;gap:14px;align-items:center}.afg-panel .afg-setting{flex-direction:column;align-items:stretch;gap:8px}
 .afg-full .afg-setting .afg-segs{justify-content:flex-end;max-width:60%}

@@ -1,9 +1,10 @@
 """What the plugin knows about games, and applying or undoing a setup."""
 from __future__ import annotations
 
+import re
 import time
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Callable, Dict, List, Optional, Tuple
 
 from .. import others, tools
 from ..infrastructure import files, ini, launch_options, steam
@@ -19,14 +20,42 @@ class GameOperation(Operation):
     def find(self, appid: str) -> Game:
         game = self.app.library.game(appid)
         if game is None:
-            raise AfgError("no_game", "This game was not found in the Steam library.")
+            raise AfgError("no_game", "This game was not found on this Deck.")
         return game
 
     def closed(self, appid: str) -> None:
         if str(appid) in self.app.processes.running_apps():
             raise AfgError("running", "This game is open. Close it first.")
 
+    def kept(self, game: Optional[Game], options: str) -> str:
+        """The game's launch options: from Steam they come with the call, a launcher's own are read there."""
+        if game is None or game.keep != "own":
+            return options
+        launcher = self.app.library.launcher(game)
+        launcher.ready(self.app.processes)
+        return launcher.read_options(game)
+
+    def answer(self, game: Optional[Game], options: str, **data: Any) -> Result:
+        """Saves the options where the launcher keeps them, or hands them back for Steam."""
+        if game is None or game.keep != "own":
+            return Result.success(launch_options=options, **data)
+        self.app.library.launcher(game).write_options(game, options)
+        return Result.success(**data)
+
+    def let_go(self, record: Optional[Dict[str, Any]]) -> None:
+        """Takes back what a tool allowed a Flatpak app, once no game needs it."""
+        app = (record or {}).get("flatpak")
+        for tool_id in (record or {}).get("tools", []) if app else []:
+            if any(r.get("flatpak") == app and tool_id in r.get("tools", []) for r in self.app.store.records().values()):
+                continue
+            try:
+                self.app.tools[tool_id].release(app)
+            except AfgError as error:               # the game itself is already back to how it was
+                self.app.logger.warning("%s stays prepared: %s", app, error.message)
+
     def look(self, game: Game, record: Optional[Dict[str, Any]]) -> Tuple[Contents, List[str]]:
+        if game.source != "steam":
+            return Contents(), []                   # no folder of its own that tools could change
         entries = (record or {}).get("files", [])
         added = [e["path"] for e in entries if not e["original"]]
         return steam.inspect(game.folder, added), [e["path"] for e in entries]
@@ -71,10 +100,24 @@ class ListGames(GameOperation):
     def perform(self) -> Result:
         records = self.app.store.records()
         versions = {t.id: t.status().version for t in self.app.tools.values()}
-        games = [{"appid": g.appid, "name": g.name, "setup": setup_of(records.get(g.appid)),
+        all_games = self.app.library.everything()
+        running = self.app.processes.running_apps()
+        games = [{"appid": g.appid, "name": g.name, "source": g.source, "detail": g.detail, "steam": g.steam,
+                  "keep": g.keep, "setup": setup_of(records.get(g.appid)),
                   "status": self.status(records.get(g.appid), versions, self.app.store.prefs(g.appid))}
-                 for g in self.app.library.games()]
-        return Result.success(games=games, running=sorted(self.app.processes.running_apps()))
+                 for g in all_games]
+        return Result.success(games=games, running=[g.appid for g in all_games if g.steam in running],
+                              sources=self._sources(all_games))
+
+    def _sources(self, games: List[Game]) -> List[Dict[str, Any]]:
+        out = [{"id": "steam", "name": "Steam", "games": sum(g.source == "steam" for g in games), "text": ""}]
+        for launcher in self.app.library.launchers:
+            count = sum(g.source == launcher.id for g in games)
+            if count or launcher.present():
+                how = getattr(launcher, "how", "")
+                out.append({"id": launcher.id, "name": launcher.name, "games": count,
+                            "text": how or ("" if count else launcher.empty)})
+        return out
 
 
 class ShowGame(GameOperation):
@@ -82,6 +125,8 @@ class ShowGame(GameOperation):
 
     def perform(self, appid: str, options: Optional[str] = None) -> Result:
         game, record = self.find(appid), self.app.store.record(appid)
+        if game.keep == "own":
+            options = self.app.library.launcher(game).read_options(game)
         contents, ours = self.look(game, record)
         prefs = self.app.store.prefs(appid)
         offered = {}
@@ -102,17 +147,27 @@ class ShowGame(GameOperation):
                  "options": [{"value": v, "name": n} for v, n in s.options],
                  "value": self._value(s, chosen, prefs["values"], record)} for s in tool.settings]
         return Result.success(
-            appid=game.appid, name=game.name, setup=setup_of(record), status=status,
+            appid=game.appid, name=game.name, source=game.source, detail=game.detail, steam=game.steam, keep=game.keep,
+            notes=self._notes(game), setup=setup_of(record), status=status,
             features=contents.features, anticheat=contents.anticheat, folders=contents.exe_dirs,
             folder=self.context(game, contents, ours, "").exe_dir, options=offered, settings=settings,
             hint=(record or {}).get("hint", ""), other=self._other(game, contents, options or "", record),
-            running=appid in self.app.processes.running_apps())
+            running=game.steam in self.app.processes.running_apps())
+
+    @staticmethod
+    def _notes(game: Game) -> List[str]:
+        """What to know before using MAKO in a game from another launcher."""
+        if game.source == "steam" or game.blocked:
+            return []
+        app = game.detail if game.detail != "Flatpak app" else game.name
+        shared = "%s is a Flatpak app, so MAKO loads in everything it runs" % app if game.flatpak else ""
+        return [n for n in (shared, game.hint) if n]
 
     @staticmethod
     def _other(game: Game, contents: Contents, options: str, record: Optional[Dict[str, Any]]) -> Dict[str, Any]:
         """Another plugin's setup in this game: who made it, and whether we can take it over."""
         launcher = "Decky Framegen" in launch_options.other_tools(options)
-        if record or not (contents.places or launcher):
+        if game.source != "steam" or record or not (contents.places or launcher):
             return {"found": False, "who": "", "can": False}
         name = others.who(game.folder, contents.places) if contents.places else "Decky Framegen"
         return {"found": True, "who": name, "can": bool(name)}
@@ -133,7 +188,10 @@ class ApplySetup(GameOperation):
 
     def perform(self, appid: str, upscaler: str, framegen: str, options: str) -> Result:
         game = self.find(appid)
-        self.closed(appid)
+        self.closed(game.steam)
+        options = self.kept(game, options)
+        if game.source != "steam" and launch_options.COMMAND not in options and re.search(r"[$`]", options):
+            raise AfgError("options", "This game's launch options have a $ or a `. Add MAKO by hand in Steam's Properties.")
         old = self.app.store.record(appid)
         contents, ours = self.look(game, old)
         for kind, choice in ((UPSCALER, upscaler), (FRAMEGEN, framegen)):
@@ -148,6 +206,7 @@ class ApplySetup(GameOperation):
         for tool_id in used:
             if not self.app.tools[tool_id].status().installed:
                 self._install(tool_id)
+            self.app.tools[tool_id].prepare(game, self._report(tool_id))
 
         prefs = self.app.store.prefs(appid)
         if old:
@@ -165,22 +224,33 @@ class ApplySetup(GameOperation):
         if old:
             changes.restore(self.app.store, appid, old)
         if not used:
-            return Result.success(launch_options=clean)
+            answer = self.answer(game, clean)
+            self.let_go(old)
+            return answer
         new_options, added = launch_options.add(clean, plan.needs)
-        record = {"name": game.name, "setup": setup, "tools": used, "hint": plan.hint, "launch": added.to_dict(),
+        record = {"name": game.name, "keep": game.keep, "flatpak": game.flatpak, "setup": setup,
+                  "tools": used, "hint": plan.hint, "launch": added.to_dict(),
                   "versions": {t: self.app.tools[t].status().version for t in used},
                   "prefs": dict(plan.prefs, exe_dir=ctx.exe_dir), "applied_at": int(time.time())}
         try:
             changes.apply(self.app.store, appid, game.folder, plan, record, prefs["ini"])
         except Exception as error:
             self.app.logger.exception("apply %s", appid)
+            self.let_go(record)
             text = error.message if isinstance(error, AfgError) else str(error)
             return Result.failure("apply_failed", "%s The game has its original files." % text, launch_options=clean)
-        return Result.success(launch_options=new_options, hint=plan.hint)
+        try:
+            return self.answer(game, new_options, hint=plan.hint)
+        except Exception:
+            changes.restore(self.app.store, appid, record)
+            self.let_go(record)
+            raise
+
+    def _report(self, tool_id: str) -> Callable[[str, int, int], None]:
+        return lambda stage, done, total: self.app.emit("progress", tool_id, stage, done, total)
 
     def _install(self, tool_id: str) -> None:
-        self.app.tools[tool_id].install(
-            lambda stage, done, total: self.app.emit("progress", tool_id, stage, done, total))
+        self.app.tools[tool_id].install(self._report(tool_id))
 
 
 class RestoreGame(GameOperation):
@@ -190,13 +260,17 @@ class RestoreGame(GameOperation):
         record = self.app.store.record(appid)
         if not record:
             return Result.success(launch_options=options, left=[])
-        self.closed(appid)
+        game = self.app.library.game(appid)         # None when it was removed since
+        self.closed(game.steam if game else appid)
+        options = self.kept(game, options)
         prefs = self.app.store.prefs(appid)
         prefs["ini"].update(changes.tuned(record))
         self.app.store.save_prefs(appid, prefs)
         clean = launch_options.remove(options, Added.from_dict(record.get("launch")))
         left = changes.restore(self.app.store, appid, record)
-        return Result.success(launch_options=clean, left=left)
+        answer = self.answer(game, clean, left=left)
+        self.let_go(record)
+        return answer
 
 
 class SetSetting(GameOperation):

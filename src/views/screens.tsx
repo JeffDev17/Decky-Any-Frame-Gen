@@ -7,7 +7,7 @@ import { Art, Bumpers, Button, Icon, TabRow } from "../ui/parts";
 import { css } from "../ui/style";
 import { GameFull, GameList, GameSmall } from "./game";
 import { Welcome } from "./others";
-import { ToolPage, ToolsFull, ToolsSmall } from "./tools";
+import { PluginUpdate, ToolPage, ToolsFull, ToolsSmall } from "./tools";
 
 export const ROUTE = "/any-frame-gen";
 
@@ -16,7 +16,7 @@ function useTabs(full: boolean): TabItem[] {
   const installed = s.tools.filter((t) => t.installed).map((t): TabItem => ({ id: t.id, name: t.name, icon: t.id,
     sign: t.update ? "new" : used.includes(t.id) ? "ok" : undefined }));
   return [...(full ? [{ id: "games", name: "Games", icon: "games" }] : []), { id: "game", name: "This game", icon: "game" }, ...installed,
-    { id: "tools", name: "Tools", icon: "tools", sign: s.tools.some((t) => t.update) ? "new" : undefined }];
+    { id: "tools", name: "Tools", icon: "tools", sign: s.plugin?.update || s.tools.some((t) => t.update) ? "new" : undefined }];
 }
 const go = (tab: string) => set({ tab });
 
@@ -39,10 +39,10 @@ export function SmallPanel() {
     <Bumpers className="afg afg-panel" items={tabs} active={tab} onPick={pick}>
       <style>{css}</style>
       <TabRow items={tabs} active={tab} onPick={pick} />
-      {tab === "game" && !picking && <Welcome go={go} />}
+      {tab === "game" && !picking && <><PluginUpdate /><Welcome go={go} /></>}
       {g && (
         <Button look="card" onClick={() => setPicking(!picking)} label={picking ? "Cancel" : `Change game, now ${g.name}`}>
-          <Art appid={g.appid} name={g.name} w={28} />
+          <Art appid={g.steam} name={g.name} w={28} />
           <span className="afg-grow"><span className="afg-dim">{picking ? "Choose a game" : where}</span><b className="afg-cut">{g.name}</b></span>
           <span style={{ color: "#7df0a8", fontWeight: 700 }}>{picking ? "Cancel" : "Change"}</span>
         </Button>
@@ -65,7 +65,7 @@ export function FullScreen() {
       <Focusable className="afg-body" key={tab}>
         {tab === "games" && <div className="afg-col" style={{ gap: 10 }}>
           {empty && <div className="afg-card afg-line"><div className="afg-grow"><h2>Pick a game to start</h2><span className="afg-dim">Choose an upscaler or a frame generator for it. What it needs is downloaded then.</span></div></div>}
-          <Welcome go={go} />
+          <PluginUpdate /><Welcome go={go} />
           <h1>Your games</h1><GameList big after={() => go("game")} /></div>}
         {tab === "game" && <GameFull go={go} />}
         {tab === "tools" && <ToolsFull />}

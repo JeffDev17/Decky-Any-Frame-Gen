@@ -1,12 +1,19 @@
 import { Focusable } from "@decky/ui";
-import type { GameDetail, Kind } from "../backend";
-import { applyButton, managedBy, managedText, choiceName, iconOf, option, optionLine, rowLine, setupName, step, steps } from "../model";
-import { apply, change, choose, draft, draftOf, game, restore, useApp } from "../state";
+import type { GameDetail, GameRow, Kind, Source } from "../backend";
+import { kindsOf, shelves, applyButton, managedBy, managedText, choiceName, iconOf, option, optionLine, rowLine, setupName, step, steps } from "../model";
+import { apply, change, choose, draft, draftOf, game, restore, set, useApp } from "../state";
 import { OtherHere } from "./others";
 import { Art, Button, Icon, Note, Progress, Row, Sign, signColor } from "../ui/parts";
 
 const KINDS: [Kind, string, string][] = [
   ["upscaler", "Upscaler", "Makes the game lighter to run"], ["framegen", "Frame generation", "Adds in-between frames"]];
+
+const Notes = ({ g }: { g: GameDetail }) => <>{g.notes.map((text) => <Row key={text} line={{ sign: "can", text }} dim />)}</>;
+/** Why nothing can be chosen, when this game has to be set up somewhere else. */
+const Elsewhere = ({ g }: { g: GameDetail }) => {
+  const reason = g.source !== "steam" && option(g, "framegen", "mako")?.level === "no" ? option(g, "framegen", "mako")!.reason : "";
+  return reason ? <div className="afg-card"><Row line={{ sign: "wait", text: reason }} /></div> : null;
+};
 
 export function Actions({ g }: { g: GameDetail }) {
   const s = useApp(), d = draftOf(g), open = s.open === g.appid;
@@ -31,13 +38,15 @@ export function GameSmall() {
   return (
     <>
       <OtherHere g={g} />
-      {KINDS.map(([kind, title]) => (
+      <Elsewhere g={g} />
+      {KINDS.filter(([k]) => kindsOf(g).includes(k)).map(([kind, title]) => (
         <Focusable key={kind} className="afg-card afg-line" flow-children="horizontal" style={{ padding: 6 }}>
           <Button className="afg-square" label={`Previous: ${title}`} disabled={locked} onClick={() => draft(g, kind, step(g, kind, d[kind], -1))}><Icon name="left" /></Button>
           <div className="afg-grow" style={{ textAlign: "center" }}><div className="afg-dim">{title}</div><b>{choiceName(kind, d[kind], s.tools)}</b></div>
           <Button className="afg-square" label={`Next: ${title}`} disabled={locked} onClick={() => draft(g, kind, step(g, kind, d[kind], 1))}><Icon name="right" /></Button>
         </Focusable>
       ))}
+      <Notes g={g} />
       <Actions g={g} />
     </>
   );
@@ -51,11 +60,11 @@ export function GameFull({ go }: { go: (tab: string) => void }) {
   const found = g.features.map((f) => ({ dlss: "DLSS", dlssg: "DLSS Frame Generation", fsr31: "FSR 3.1", xess: "XeSS" }[f] ?? f));
   return (
     <div className="afg-col" style={{ gap: 12 }}>
-      <div className="afg-line" style={{ gap: 12 }}><Art appid={g.appid} name={g.name} w={34} />
-        <div><h1>{g.name}</h1><span className="afg-dim">{found.length ? `Found in the game: ${found.join(", ")}` : "No upscaler files found in the game"}{g.anticheat ? ". Has anti-cheat" : ""}</span></div></div>
+      <div className="afg-line" style={{ gap: 12 }}><Art appid={g.steam} name={g.name} w={34} />
+        <div><h1>{g.name}</h1><span className="afg-dim">{g.source !== "steam" ? where(g, s.sources) : found.length ? `Found in the game: ${found.join(", ")}` : "No upscaler files found in the game"}{g.anticheat ? ". Has anti-cheat" : ""}</span></div></div>
       <OtherHere g={g} />
-      <Focusable className="afg-gamegrid" flow-children="horizontal">
-        {KINDS.map(([kind, title, about]) => (
+      <Focusable className={`afg-gamegrid ${kindsOf(g).length === 1 ? "afg-one" : ""}`} flow-children="horizontal">
+        {KINDS.filter(([k]) => kindsOf(g).includes(k)).map(([kind, title, about]) => (
           <Focusable key={kind} className="afg-col" flow-children="vertical">
             <div><h2>{title}</h2><span className="afg-dim">{about}</span></div>
             {g.options[kind].map((o) => {
@@ -72,7 +81,7 @@ export function GameFull({ go }: { go: (tab: string) => void }) {
               <Button onClick={() => go("mako")}>Open MAKO controls</Button>}
           </Focusable>
         ))}
-        <div className="afg-card afg-col"><span className="afg-dim">Your setup</span><h2>{setupName(d, s.tools)}</h2><Actions g={g} /></div>
+        <div className="afg-card afg-col"><span className="afg-dim">Your setup</span><h2>{setupName(d, s.tools)}</h2><Notes g={g} /><Actions g={g} /></div>
       </Focusable>
       {g.folders.length > 1 && option(g, "upscaler", "optiscaler")?.level !== "no" && <Folder g={g} />}
     </div>
@@ -91,19 +100,25 @@ function Folder({ g }: { g: GameDetail }) {
   );
 }
 
+/** "EmuDeck, Dolphin" */
+const where = (g: GameRow, sources: Source[]) => [...new Set([g.source === "other" ? "" : sources.find((x) => x.id === g.source)?.name, g.detail])].filter(Boolean).join(", ");
+
 export function GameList({ big, after }: { big?: boolean; after: () => void }) {
   const s = useApp();
   if (!s.games.length) return <Nothing />;
-  const rows = [...s.games].sort((a, b) => Number(b.appid === s.open) - Number(a.appid === s.open) || Number(b.status !== "none") - Number(a.status !== "none"));
+  const all = shelves(s.sources), shelf = all.some((x) => x.id === s.shelf) ? s.shelf : "";
+  const rows = s.games.filter((g) => !shelf || g.source === shelf).sort((a, b) => Number(b.appid === s.open) - Number(a.appid === s.open) || Number(b.status !== "none") - Number(a.status !== "none"));
   return (
     <Focusable className="afg-col" flow-children="vertical">
+      {all.length > 0 && <Focusable className="afg-segs" flow-children="horizontal">
+        {all.map((x) => <Button key={x.id} look="seg" pressed={x.id === shelf} onClick={() => set({ shelf: x.id })}>{x.name}</Button>)}</Focusable>}
       {rows.map((g) => {
         const who = g.status === "none" ? managedBy(g.appid, s.others) : undefined;
         const line = who === undefined ? rowLine(g, s.drafts[g.appid], s.open, s.tools) : { sign: "wait" as const, text: managedText(who) };
         return (
           <Button key={g.appid} look="card" pressed={!big && g.appid === s.chosen} onClick={() => { choose(g.appid); after(); }}>
-            <Art appid={g.appid} name={g.name} w={big ? 32 : 26} />
-            <span className="afg-grow"><b className="afg-cut">{g.name}</b><span className="afg-dim afg-cut">{big && g.appid === s.open ? "Playing now" : big && who === undefined ? setupName(g.setup, s.tools) : line.text}</span></span>
+            <Art appid={g.steam} name={g.name} w={big ? 32 : 26} />
+            <span className="afg-grow"><b className="afg-cut">{g.name}</b><span className="afg-dim afg-cut">{big && g.appid === s.open ? "Playing now" : g.source !== "steam" && line.sign === "can" ? where(g, s.sources) : big && who === undefined ? setupName(g.setup, s.tools) : line.text}</span></span>
             {big && <span style={{ color: signColor(line.sign), fontWeight: 700 }}>{line.sign === "can" ? "" : line.sign === "ok" ? "In use" : who === undefined ? line.text : ""}</span>}
             <Sign name={line.sign} />
           </Button>
@@ -115,5 +130,5 @@ export function GameList({ big, after }: { big?: boolean; after: () => void }) {
 
 export function Nothing() {
   const s = useApp();
-  return <div className="afg-card">{s.error || (s.loaded && !s.games.length ? "No Steam games found on this Deck." : "Loading")}</div>;
+  return <div className="afg-card">{s.error || (s.loaded && !s.games.length ? "No games found on this Deck." : "Loading")}</div>;
 }

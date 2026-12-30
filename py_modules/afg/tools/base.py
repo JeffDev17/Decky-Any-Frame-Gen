@@ -128,6 +128,12 @@ class Tool:
     def contribute(self, plan: Plan, ctx: GameContext) -> None:
         raise NotImplementedError
 
+    def prepare(self, game: Game, report: Report) -> None:
+        """Before a game gets this tool: whatever has to be ready outside the game."""
+
+    def release(self, flatpak: str) -> None:
+        """After the last game in this Flatpak app stopped using the tool."""
+
 
 class DownloadedTool(Tool):
     """A tool that is a GitHub release unpacked into the plugin's data folder."""
@@ -208,6 +214,8 @@ def added_elsewhere(ctx: GameContext, *names: str) -> Optional[Support]:
 
 def anticheat_or_native(ctx: GameContext) -> Optional[Support]:
     """Shared by every tool that changes files inside the game."""
+    if ctx.game.source != "steam":
+        return Support(NO, "Only for games installed through Steam")
     if not ctx.contents.windows:
         return Support(NO, "No Windows program found in this game's folder")
     if ctx.contents.anticheat:

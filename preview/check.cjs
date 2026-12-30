@@ -55,9 +55,9 @@ const shots = process.env.SHOTS;
     await lab.locator("#open").selectOption("");
   });
   await step("updates are found and reach the game", async () => {
-    await press("Tools"); await see("Everything is up to date"); await lab.getByRole("button", { name: "Publish tool updates" }).click();
+    await press("Tools"); await see("All tools are up to date"); await lab.getByRole("button", { name: "Publish tool updates" }).click();
     await press("Check for updates"); await see("2 updates available"); await shot("8-updates");
-    await press("Update all"); await see("Everything is up to date"); await see("Up to date, also in Cyberpunk 2077"); await shot("9-updated");
+    await press("Update all"); await see("All tools are up to date"); await see("Up to date, also in Cyberpunk 2077"); await shot("9-updated");
   });
   await step("full screen: games, one game, tools", async () => {
     await press("Open full screen"); await press("Games"); await see("Your games"); await shot("10-games");
@@ -96,6 +96,29 @@ const shots = process.env.SHOTS;
     await press("Look for other plugins again"); await card.getByText("Decky Framegen: no game uses it").waitFor({ state: "detached" });
     await press("Games"); await press("Resident Evil 4", false); await see("Modded by hand"); await shot("24-by-hand");
     await press("Games"); await press("Starfield", false); await see("Taken over. You can open the game."); await shot("25-starfield");
+  });
+  await step("emulator games: MAKO goes in and comes out", async () => {
+    const before = await launch("3000000001");
+    await press("Games"); await press("EmuDeck 3"); assert.equal(await deck.getByRole("button", { name: /Cyberpunk/ }).count(), 0); await shot("30-emudeck");
+    await press("Super Mario Sunshine", false); await see("Dolphin is a Flatpak app, so MAKO loads in everything it runs");
+    assert.equal(await deck.getByText("OptiScaler + HelixSR").count(), 0);
+    await deck.locator(".afg-gamegrid").getByRole("button", { name: /^MAKO/ }).click(); await shot("31-emulator");
+    await press("Apply"); await see("All set. You can open the game."); await shot("32-emulator-on");
+    assert.match(await launch("3000000001"), /^vblank_mode=0 \S+\/\.local\/bin\/mako-run %command% -b -e "\/roms\/gc\/Sunshine\.iso"$/);
+    await press("Restore original"); await see("Back to the original game."); assert.equal(await launch("3000000001"), before);
+  });
+  await step("recomps, and stores that are set up elsewhere", async () => {
+    await press("Games"); await press("RecompLauncher 2"); await press("Zelda 64: Recompiled", false);
+    await deck.locator(".afg-gamegrid").getByRole("button", { name: /^MAKO/ }).click(); await press("Apply"); await see("All set. You can open the game."); await shot("33-recomp");
+    await press("Games"); await press("Heroic 1"); await press("Hades", false); await see(/Settings > Advanced > Wrapper/); await shot("34-heroic");
+    await press("Tools"); await see("Also on this Deck"); await see("EmuDeck: 3 games"); await shot("35-tools");
+    await lab.getByRole("button", { name: "Small panel" }).click(); await press("This game"); await see(/Settings > Advanced > Wrapper/); await shot("36-heroic-small");
+    await press("Change game", false); await press("EmuDeck 3"); await shot("37-shelves-small"); await press("Metroid Prime", false); await shot("38-emulator-small");
+  });
+  await step("the plugin updates itself through Decky", async () => {
+    await press("This game"); await see("Any Frame Gen 0.1.0-beta.99 is out. You have 0.1.0-beta.4"); await shot("40-update");
+    await deck.getByRole("button", { name: /^Update/ }).click(); await see(/Downloading/); await shot("41-update-download");
+    await see("Update Any Frame Gen"); await shot("42-decky-asks"); await deck.getByRole("dialog").getByRole("button", { name: "Update", exact: true }).click();
   });
   await browser.close();
   assert.deepEqual(problems, [], "the browser console has errors");

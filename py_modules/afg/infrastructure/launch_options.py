@@ -48,6 +48,12 @@ def other_tools(options: str) -> List[str]:
 _MAKO = re.compile(r"(?<!\S)(?:\S*/)?mako-(?:run|launch)\s+")
 
 
+def runs(options: str, wrapper: str) -> bool:
+    """Whether this launcher is already there, also when its path is written another way."""
+    inside = "/.local/" + wrapper.split("/.local/", 1)[1] if "/.local/" in wrapper else wrapper
+    return bool(re.search(r"(?<!\S)\S*%s[\"']?(?!\S)" % re.escape(inside), options))
+
+
 def runs_mako(options: str) -> bool:
     return COMMAND in options and bool(_MAKO.search(options.split(COMMAND, 1)[0]))
 
@@ -97,7 +103,7 @@ def add(options: str, needs: Needs) -> Tuple[str, Added]:
         text = (COMMAND + " " + text).strip()
         added.command = True
 
-    if needs.wrapper and not re.search(r"(?<!\S)%s(?!\S)" % re.escape(needs.wrapper), text):
+    if needs.wrapper and not runs(text, needs.wrapper):
         text = text.replace(COMMAND, needs.wrapper + " " + COMMAND, 1)
         added.wrapper = needs.wrapper
 

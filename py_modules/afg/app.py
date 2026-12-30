@@ -11,7 +11,7 @@ from . import tools
 from .infrastructure import files
 from .infrastructure.github import GitHub
 from .infrastructure.process import Processes
-from .infrastructure.steam import SteamLibrary
+from .library import Library
 from .store import Store
 
 
@@ -34,7 +34,7 @@ class App:
         self.logger = logger
         self.emit = emit
         self.github = github or GitHub()
-        self.library = SteamLibrary(paths.home)
+        self.library = Library(paths.home)
         self.processes = processes or Processes()
         self.store = Store(paths.settings)
         self.tools: Dict[str, tools.Tool] = tools.build(paths, self.github, host)
