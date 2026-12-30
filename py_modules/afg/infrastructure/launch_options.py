@@ -1,0 +1,93 @@
+"""Merges what a setup needs into a game's Steam launch options, and takes exactly that out again.
+
+Pure functions. Steam keeps the options, so the frontend reads and writes them; everything the
+person typed is preserved, and `Added` records what is ours.
+"""
+from __future__ import annotations
+
+import re
+from dataclasses import asdict, dataclass, field
+from typing import Any, Dict, List, Optional, Tuple
+
+COMMAND = "%command%"
+_OVERRIDES = re.compile(r"(?<!\S)WINEDLLOVERRIDES=(\"[^\"]*\"|'[^']*'|\S*)")
+
+
+@dataclass
+class Needs:
+    dlls: List[str] = field(default_factory=list)   # DLL names Wine must load from the game folder
+    wrapper: str = ""                               # program that starts the game
+
+
+@dataclass
+class Added:
+    dlls: List[str] = field(default_factory=list)
+    wrapper: str = ""
+    command: bool = False                           # we had to write %command% ourselves
+
+    def to_dict(self) -> Dict[str, Any]:
+        return asdict(self)
+
+    @classmethod
+    def from_dict(cls, data: Optional[Dict[str, Any]]) -> "Added":
+        data = data or {}
+        return cls(list(data.get("dlls", [])), data.get("wrapper", ""), bool(data.get("command")))
+
+
+def _overridden(value: str) -> List[str]:
+    names: List[str] = []
+    for part in value.split(";"):
+        names += [n.strip().lower() for n in part.split("=")[0].split(",") if n.strip()]
+    return names
+
+
+def _squeeze(text: str) -> str:
+    return text.strip()
+
+
+def add(options: str, needs: Needs) -> Tuple[str, Added]:
+    text, added = _squeeze(options), Added()
+    if not needs.dlls and not needs.wrapper:
+        return text, added
+    if COMMAND not in text:
+        # Without %command% Steam treats the whole text as arguments of the game.
+        text = (COMMAND + " " + text).strip()
+        added.command = True
+
+    if needs.wrapper and not re.search(r"(?<!\S)%s(?!\S)" % re.escape(needs.wrapper), text):
+        text = text.replace(COMMAND, needs.wrapper + " " + COMMAND, 1)
+        added.wrapper = needs.wrapper
+
+    head = text.split(COMMAND, 1)[0]
+    found = _OVERRIDES.search(head)
+    value = found.group(1).strip("\"'") if found else ""
+    missing = [d for d in needs.dlls if d.lower() not in _overridden(value)]
+    if missing:
+        ours = ";".join("%s=n,b" % d for d in missing)
+        if found:
+            joined = (value.rstrip(";") + ";" + ours) if value else ours
+            text = text[:found.start()] + 'WINEDLLOVERRIDES="%s"' % joined + text[found.end():]
+        else:
+            text = 'WINEDLLOVERRIDES="%s" %s' % (ours, text)
+        added.dlls = missing
+    return text, added
+
+
+def remove(options: str, added: Added) -> str:
+    text = _squeeze(options)
+    if added.dlls:
+        found = _OVERRIDES.search(text)
+        if found:
+            ours = {"%s=n,b" % d.lower() for d in added.dlls}
+            parts = [p for p in found.group(1).strip("\"'").split(";") if p.strip()]
+            left = [p for p in parts if p.strip().lower() not in ours]
+            if len(left) != len(parts):
+                if left:
+                    text = text[:found.start()] + 'WINEDLLOVERRIDES="%s"' % ";".join(left) + text[found.end():]
+                else:
+                    text = text[:found.start()] + text[found.end():].lstrip()
+    if added.wrapper:
+        text = re.sub(r"(?<!\S)%s(?:\s+|$)" % re.escape(added.wrapper), "", text, count=1)
+    if added.command and text.strip().startswith(COMMAND):
+        text = text.strip()[len(COMMAND):]
+    return _squeeze(text)

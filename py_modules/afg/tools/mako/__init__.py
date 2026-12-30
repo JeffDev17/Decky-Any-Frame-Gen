@@ -1,0 +1,89 @@
+"""MAKO: frame generation from outside the game. https://github.com/eugeniosegala/MAKO
+
+Its own Decky plugin runs unedited inside ours (see host.py). Here it is only put behind the
+common contract: installed, version, and the program that has to start the game.
+"""
+from __future__ import annotations
+
+import time
+from pathlib import Path
+from typing import Any, Dict, Optional
+
+from ...infrastructure import files
+from ...infrastructure.github import GitHub, is_newer
+from ...result import AfgError
+from ..base import FRAMEGEN, GameContext, Plan, Report, Status, Support, Tool
+from .host import MakoHost
+
+WRAPPER = "~/.local/bin/mako-run"
+
+
+class Mako(Tool):
+    id = "mako"
+    name = "MAKO"
+    kind = FRAMEGEN
+    about = "Adds frames from outside the game, so it works in almost any"
+    combines = "Works with every upscaler"
+    repo = "eugeniosegala/MAKO"
+    size_mb = 13
+
+    def __init__(self, root: Path, github: GitHub, host: MakoHost, plugins_dir: Path):
+        self.root = root / self.id
+        self.github = github
+        self.host = host
+        self.plugins_dir = plugins_dir
+        self._seen: Optional[Dict[str, Any]] = None
+        self._seen_at = 0.0
+
+    def _check(self) -> Dict[str, Any]:
+        # MAKO hashes its files on every check, so the answer is kept for a moment.
+        if self._seen is None or time.monotonic() - self._seen_at > 20:
+            self._seen, self._seen_at = self.host.call("check_mako_installed"), time.monotonic()
+        return self._seen
+
+    def status(self) -> Status:
+        if self.host.error:
+            return Status(notice="MAKO could not start: %s" % self.host.error)
+        seen = self._check()
+        installed = bool(seen.get("installed"))
+        latest = files.read_json(self.root / "latest.json", {}).get("version", "")
+        expected = seen.get("expected_engine_version") or ""
+        notice = ""
+        if not seen.get("host_architecture_supported", True):
+            notice = seen.get("error") or "MAKO does not support this device"
+        elif self._standalone():
+            notice = "The separate MAKO plugin is also installed. Remove one of the two in Decky"
+        elif latest and expected and is_newer(latest, expected):
+            notice = "MAKO %s is out. It comes with the next Any Frame Gen update" % latest
+        return Status(installed, seen.get("installed_engine_version") or "",
+                      bool(installed and seen.get("engine_update_required")), expected, notice)
+
+    def _standalone(self) -> bool:
+        for manifest in self.plugins_dir.glob("*/plugin.json"):
+            if "mako" in str(files.read_json(manifest, {}).get("name", "")).lower():
+                return True
+        return False
+
+    def check_latest(self) -> None:
+        release = self.github.latest(self.repo, r"mako-renderer-v[\d.]+-linux\.tar\.xz")
+        files.write_json(self.root / "latest.json", release.to_dict())
+
+    def _do(self, method: str) -> None:
+        self._seen = None
+        answer = self.host.call(method, timeout=600)
+        self._seen = None
+        if not answer.get("success"):
+            raise AfgError("mako", answer.get("error") or answer.get("message") or "MAKO could not finish.")
+
+    def install(self, report: Report) -> None:
+        report("unpacking", 0, 0)
+        self._do("install_mako")
+
+    def remove(self) -> None:
+        self._do("uninstall_mako")
+
+    def supports(self, ctx: GameContext) -> Support:
+        return Support()
+
+    def contribute(self, plan: Plan, ctx: GameContext) -> None:
+        plan.needs.wrapper = WRAPPER

@@ -1,0 +1,154 @@
+"""Reads the Steam library and looks at what is inside a game's folder."""
+from __future__ import annotations
+
+import os
+import re
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any, Dict, Iterable, List, Optional, Tuple
+
+_TOKEN = re.compile(r'"((?:[^"\\]|\\.)*)"|([{}])')
+_NOT_GAMES = re.compile(r"^(proton\b|steam linux runtime|steamworks common|steamvr\b)", re.I)
+_NOT_THE_GAME = re.compile(
+    r"unins|crash|launcher|setup|redist|dxwebsetup|easyanticheat|eac|battleye|beservice|report|helper|cefprocess|"
+    r"touchup|cleanup|installer|vc_?redist|dotnet|benchmark", re.I)
+_ANTICHEAT = ("easyanticheat", "battleye", "beclient", "equ8", "start_protected_game", "anticheatexpert",
+              "xigncode", "nprotect", "gameguard")
+_SKIP_DIRS = {"_commonredist", "__installer", "redist", "directx", "mono", "monobleedingedge"}
+_FEATURES = {
+    "nvngx_dlss.dll": "dlss", "sl.dlss.dll": "dlss", "nvngx_dlssg.dll": "dlssg",
+    "amd_fidelityfx_upscaler_dx12.dll": "fsr31", "amd_fidelityfx_dx12.dll": "fsr31", "amd_fidelityfx_vk.dll": "fsr31",
+    "libxess.dll": "xess", "libxess_dx11.dll": "xess",
+}
+
+
+def parse_vdf(text: str) -> Dict[str, Any]:
+    root: Dict[str, Any] = {}
+    stack, key = [root], None
+    for quoted, brace in _TOKEN.findall(text):
+        if brace == "{":
+            node: Dict[str, Any] = {}
+            stack[-1][(key or "").lower()] = node
+            stack.append(node)
+            key = None
+        elif brace == "}":
+            if len(stack) > 1:
+                stack.pop()
+            key = None
+        elif key is None:
+            key = quoted.replace("\\\\", "\\").replace('\\"', '"')
+        else:
+            stack[-1][key.lower()] = quoted.replace("\\\\", "\\").replace('\\"', '"')
+            key = None
+    return root
+
+
+@dataclass
+class Game:
+    appid: str
+    name: str
+    folder: Path
+    build: str = ""
+
+
+@dataclass
+class Contents:
+    """What a game's folder holds. Paths are relative to it."""
+    exe_dirs: List[str] = field(default_factory=list)     # best guess first
+    features: List[str] = field(default_factory=list)     # dlss, dlssg, fsr31, xess
+    fsr_files: List[str] = field(default_factory=list)    # AMD's separate FSR 3.1 upscaler DLLs
+    anticheat: bool = False
+
+    @property
+    def windows(self) -> bool:
+        return bool(self.exe_dirs)
+
+
+class SteamLibrary:
+    def __init__(self, home: Path):
+        self.home = home
+
+    def _roots(self) -> List[Path]:
+        roots: List[Path] = []
+        for base in (self.home / ".local/share/Steam", self.home / ".steam/steam"):
+            for vdf in (base / "steamapps/libraryfolders.vdf", base / "config/libraryfolders.vdf"):
+                try:
+                    data = parse_vdf(vdf.read_text("utf-8", "replace")).get("libraryfolders", {})
+                except OSError:
+                    continue
+                roots += [Path(v["path"]) for v in data.values() if isinstance(v, dict) and v.get("path")]
+            roots.append(base)
+        unique: Dict[str, Path] = {}
+        for r in roots:
+            if (r / "steamapps").is_dir():
+                unique.setdefault(os.path.realpath(r), r)
+        return list(unique.values())
+
+    def games(self) -> List[Game]:
+        found: Dict[str, Game] = {}
+        for root in self._roots():
+            for acf in sorted((root / "steamapps").glob("appmanifest_*.acf")):
+                try:
+                    app = parse_vdf(acf.read_text("utf-8", "replace")).get("appstate", {})
+                except OSError:
+                    continue
+                appid, name, folder = app.get("appid", ""), app.get("name", ""), app.get("installdir", "")
+                path = root / "steamapps/common" / folder
+                if appid.isdigit() and folder and not _NOT_GAMES.match(name) and path.is_dir():
+                    found.setdefault(appid, Game(appid, name or folder, path, app.get("buildid", "")))
+        return sorted(found.values(), key=lambda g: g.name.lower())
+
+    def game(self, appid: str) -> Optional[Game]:
+        return next((g for g in self.games() if g.appid == str(appid)), None)
+
+
+def inspect(folder: Path, ignore: Iterable[str] = (), max_depth: int = 7) -> Contents:
+    exes: List[Tuple[int, int, str]] = []
+    features, fsr_files, anticheat = set(), [], False
+    ignored = {p.lower() for p in ignore}
+    base = str(folder)
+    for current, dirs, names in os.walk(base):
+        rel = os.path.relpath(current, base)
+        depth = 0 if rel == "." else rel.count(os.sep) + 1
+        lowered = [d.lower() for d in dirs]
+        anticheat = anticheat or any(a in d for d in lowered for a in _ANTICHEAT)
+        dirs[:] = [] if depth >= max_depth else sorted(d for d in dirs if d.lower() not in _SKIP_DIRS)
+        for name in names:
+            low = name.lower()
+            path = os.path.normpath(os.path.join(rel, name))
+            if path.lower() in ignored:
+                continue
+            anticheat = anticheat or any(a in low for a in _ANTICHEAT)
+            if low in _FEATURES:
+                features.add(_FEATURES[low])
+                if low == "amd_fidelityfx_upscaler_dx12.dll":
+                    fsr_files.append(path)
+            if low.endswith(".exe") and not _NOT_THE_GAME.search(low):
+                exes.append((_rank(rel, low), _size(os.path.join(current, name)), rel))
+    ordered: List[str] = []
+    for _, _, rel in sorted(exes, key=lambda e: (-e[0], -e[1], len(e[2]))):
+        if rel not in ordered:
+            ordered.append(rel)
+    return Contents(ordered[:6], sorted(features), sorted(fsr_files), anticheat)
+
+
+def _rank(rel: str, exe: str) -> int:
+    path = rel.lower().replace("\\", "/")
+    if "engine/" in path + "/":
+        return 0                                    # Unreal's own helper programs
+    if exe.endswith("-shipping.exe"):
+        return 4                                    # Unreal: the real game, not the starter in the root
+    if re.search(r"(^|/)binaries/(win64|wingdk)$", path):
+        return 3
+    if re.search(r"(^|/)(bin/x64_dx12|x64_dx12)$", path):
+        return 3
+    if re.search(r"(^|/)(x64|win64|bin64)$", path):
+        return 2
+    return 1
+
+
+def _size(path: str) -> int:
+    try:
+        return os.path.getsize(path)
+    except OSError:
+        return 0
