@@ -6,6 +6,7 @@ import { createRoot } from "react-dom/client";
 
 const w = window as any, h = React.createElement;
 const post = async (path: string, args: unknown[]) => {
+  if (w.demo) return w.demo.answer(path, args);            // the web demo has no server (preview/demo.ts)
   const r = await fetch(path, { method: "POST", headers: { "X-Preview": "1" }, body: JSON.stringify(args) });
   const data = await r.json();
   if (data.error) throw new Error(data.error);
@@ -73,7 +74,7 @@ w.__DECKY_SECRET_INTERNALS_DO_NOT_USE_OR_YOU_WILL_BE_FIRED_deckyLoaderAPIInit = 
   toaster: { toast: (t: any) => console.log("[preview] toast", t.title, t.body) }, openFilePicker: async () => { throw new Error("no files in the preview"); },
   useQuickAccessVisible: () => true,
 }) };
-setInterval(async () => { for (const [name, ...args] of await (await fetch("/events")).json()) listeners[name]?.forEach((f) => f(...args)); }, 250);
+setInterval(async () => { for (const [name, ...args] of w.demo ? w.demo.events.splice(0) : await (await fetch("/events")).json()) listeners[name]?.forEach((f) => f(...args)); }, 250);
 
 // ------------------------------------------------------------------ controller
 const press = (button: number) => (document.activeElement && document.querySelector("#deck")!.contains(document.activeElement) ? document.activeElement : document.querySelector("#deck [role=tablist]"))
@@ -109,13 +110,17 @@ function Deck() {
     h("div", { className: "bar", style: { top: 0 } }, "Steam"), h("div", { className: "bar", style: { bottom: 0 } }, "A Select   B Back"),
     lab.modals.map((m, i) => h("div", { key: i, className: "s-modal", role: "dialog" }, h("div", null, m.node))));
 }
+const fit = () => {
+  const deck = document.getElementById("deck")!, scale = Math.min(1.4, (innerWidth - 32) / 854, Math.max(0.6, (innerHeight - deck.offsetTop - 16) / 534));
+  deck.style.transform = `scale(${scale})`;
+};
 function Lab() {
   useRedraw();
   const [games, setGames] = React.useState<any[]>([]);
   const [offline, setOffline] = React.useState(false);
   React.useEffect(() => { void call("list_games").then((r) => setGames(r.data.games)); }, []);
   const view = (name: string) => () => { lab.view = name; redraw(); };
-  return h(React.Fragment, null, h("b", null, "Preview"), h("button", { onClick: view("small") }, "Small panel"), h("button", { onClick: view("full") }, "Full screen"),
+  return h(React.Fragment, null, h("b", null, w.demo ? "Demo: sample games, nothing is downloaded" : "Preview"), h("button", { onClick: view("small") }, "Small panel"), h("button", { onClick: view("full") }, "Full screen"),
     h("label", null, "Open game: ", h("select", { id: "open", value: lab.open, onChange: async (e: any) => { const v = e.target.value; await post("/lab/open", [v]); lab.open = v; redraw(); } },
       h("option", { value: "" }, "none"), games.map((g) => h("option", { key: g.appid, value: g.appid }, g.name)))),
     h("button", { onClick: () => post("/lab/updates", [true]) }, "Publish tool updates"),
@@ -125,9 +130,10 @@ function Lab() {
 }
 void (async () => {
   const url = "/index.js";
-  const made = await import(url);
+  const made = w.demo ? await w.demo.plugin() : await import(url);
   lab.plugin = made.default();
   createRoot(document.getElementById("lab")!).render(h(Lab));
   createRoot(document.getElementById("deck")!).render(h(Deck));
+  if (w.demo) { addEventListener("resize", fit); setTimeout(fit, 100); }
   document.body.dataset.ready = "1";
 })();

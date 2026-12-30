@@ -67,7 +67,7 @@ export function FullScreen() {
         {tab === "game" && <GameFull go={go} />}
         {tab === "tools" && <ToolsFull />}
         {isTool && g && <div className="afg-col" style={{ gap: 10, maxWidth: tab === "mako" ? 460 : 720, margin: "0 auto" }}>
-          <div className="afg-line"><Icon name={tab} size={26} color="#7df0a8" /><h1 className="afg-grow">{s.tools.find((t) => t.id === tab)?.name}</h1><span className="afg-dim">Settings for <b>{g.name}</b></span></div>
+          <div className="afg-line"><Icon name={tab} size={26} color="#7df0a8" /><h1 className="afg-grow">{s.tools.find((t) => t.id === tab)?.name}</h1>{tab !== "mako" && <span className="afg-dim">Settings for <b>{g.name}</b></span>}</div>
           <ToolPage id={tab} /></div>}
       </Focusable>
     </Bumpers>

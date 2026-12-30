@@ -14,7 +14,7 @@ export function Actions({ g }: { g: GameDetail }) {
     <div className="afg-col">
       {steps(g, d, s.tools).map((l) => <Row key={l.text} line={l} />)}
       {open && <Note notice={{ good: false, text: "This game is open. Close it to switch tools." }} />}
-      {notice && !s.busy && <Note notice={notice} />}
+      {notice && !s.busy && !(open && notice.good) && <Note notice={notice} />}
       {s.busy && <Progress busy={s.busy} />}
       <Button look="go" disabled={!button.enabled} onClick={() => void apply(g)}>{button.text}</Button>
       <Button disabled={open || !!s.busy || g.status === "none"} onClick={() => void restore(g)}>Restore original</Button>

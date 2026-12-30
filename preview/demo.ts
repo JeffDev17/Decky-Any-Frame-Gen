@@ -1,0 +1,109 @@
+// The clickable demo: the plugin's real bundle in one web page, with a small imitation of the backend.
+// For showing the screens only. `npm run preview` is the one that runs the real Python code.
+import mako from "./demo-mako.json";
+
+type Setup = { upscaler: string; framegen: string };
+const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const copy = <T,>(x: T): T => JSON.parse(JSON.stringify(x));
+const ok = (data: object) => ({ ok: true, data: copy(data), code: "", message: "" });
+const no = (code: string, message: string) => ({ ok: false, data: {}, code, message });
+const plain = (): Setup => ({ upscaler: "none", framegen: "none" });
+
+const game = (appid: string, name: string, features: string[], more = {}) => ({ appid, name, features, setup: plain(), status: "none", anticheat: false, windows: true, versions: {} as Record<string, string>, values: {} as Record<string, string>, ...more });
+const games = [
+  game("1091500", "Cyberpunk 2077", ["dlss", "dlssg", "fsr31", "xess"]), game("870780", "Control Ultimate Edition", ["dlss"]),
+  game("1245620", "ELDEN RING", [], { anticheat: true }), game("1203620", "Enshrouded", ["dlss"]),
+  game("1551360", "Forza Horizon 5", ["dlss"], { anticheat: true }), game("367520", "Hollow Knight", [], { windows: false }),
+  game("1817070", "Marvel's Spider-Man Remastered", ["dlss", "xess"])];
+const tool = (id: string, name: string, kind: string, about: string, combines: string, size_mb: number, latest: string) => ({ id, name, kind, about, combines, size_mb, latest, installed: false, version: "", notice: "", page: "" });
+const tools = [
+  tool("optiscaler", "OptiScaler", "upscaler", "Swaps the game's upscaler for FSR or XeSS", "Works with MAKO and HelixSR", 55, "0.9.4"),
+  tool("mako", "MAKO", "framegen", "Adds frames from outside the game, so it works in almost any", "Works with every upscaler", 0, "5.9.0"),
+  tool("helixsr", "HelixSR", "upscaler", "FSR 4 upscaling on GPUs that don't have it", "Runs inside OptiScaler, or on its own", 295, "3.4.1")];
+const control = (key: string, group: string, label: string, help: string, options: string[][], value = options[0][0]) => ({ key, group, label, help, value, options: options.map(([v, name]) => ({ value: v, name })) });
+const onOff = [["auto", "Off"], ["true", "On"]];
+const controls = [
+  control("output", "Upscaler", "Output", "What draws the final picture.", [["auto", "XeSS"], ["fsr31", "FSR 3.1 / 4"], ["fsr22", "FSR 2.2"]]),
+  control("int8", "Upscaler", "FSR 4 on this GPU", "Asks FSR for its lighter FSR 4 model. Needs the FSR output.", onOff),
+  control("sharp", "Picture", "Sharpness", "Replaces the game's own sharpening.", [["auto", "Game's own"], ["true", "Custom"]]),
+  control("sharpness", "Picture", "Sharpness level", "Used when Sharpness is Custom.", [["0.0", "None"], ["auto", "Low"], ["0.5", "Medium"], ["0.8", "High"]], "auto"),
+  control("fps", "Picture", "FPS overlay", "OptiScaler's own counter, to check that it is running.", onOff),
+  control("proxy", "Loading", "Load as", "If the game doesn't start, try the next one.", [["", "Automatic"], ["dxgi", "dxgi"], ["winmm", "winmm"], ["version", "version"]]),
+  control("log", "Loading", "Log file", "Writes OptiScaler.log next to the game. For finding problems.", onOff)];
+
+let open = "", offline = false, checked = Date.now() / 1000;
+const launch: Record<string, string> = {}, events: unknown[][] = [];
+const find = (id: string) => games.find((g) => g.appid === id)!;
+const used = (s: Setup) => [s.upscaler, s.framegen].filter((x) => x !== "none").flatMap((x) => x.split("+"));
+const status = (g: (typeof games)[0]) => g.status === "active" && used(g.setup).some((t) => tools.find((x) => x.id === t)!.version !== g.versions[t]) ? "outdated" : g.status;
+const versions = (g: (typeof games)[0]) => { g.versions = Object.fromEntries(used(g.setup).map((t) => [t, tools.find((x) => x.id === t)!.version])); };
+
+async function get(id: string) {
+  const t = tools.find((x) => x.id === id)!;
+  if (offline && t.size_mb) throw no("offline", "Could not reach GitHub. Check the internet connection.");
+  for (let i = 1; t.size_mb && i <= 12; i++) { events.push(["progress", id, "downloading", (t.size_mb * 1e6 * i) / 12, t.size_mb * 1e6]); await wait(160); }
+  events.push(["progress", id, "unpacking", 0, 0]);
+  await wait(500);
+  t.installed = true; t.version = t.latest;
+}
+function support(g: (typeof games)[0], tool: string, inside: boolean) {
+  if (tool === "mako" || tool === "none") return ["ok", ""];
+  if (!g.windows) return ["no", "No Windows program found in this game's folder"];
+  if (g.anticheat) return ["no", "Has anti-cheat. Changing its files can get an account banned"];
+  if (tool === "helixsr" && !inside && !g.features.includes("fsr31")) return ["no", "Needs a game with FSR 3.1. Use it inside OptiScaler instead"];
+  return ["ok", ""];
+}
+const calls: Record<string, (...a: any[]) => any> = {
+  list_tools: () => ok({ tools: tools.map((t) => ({ ...t, update: t.installed && t.version !== t.latest, games: games.filter((g) => used(g.setup).includes(t.id)).map(({ appid, name }) => ({ appid, name })) })),
+    plugin: { version: "0.1.0", latest: "", update: false, url: "" }, checked_at: checked, check_error: "" }),
+  list_games: () => ok({ games: games.map((g) => ({ appid: g.appid, name: g.name, setup: g.setup, status: status(g) })), running: open ? [open] : [] }),
+  async check_updates(force: boolean) { if (force) await wait(500); if (offline) return no("offline", "Could not reach GitHub. Check the internet connection."); checked = Date.now() / 1000; return ok({ checked: true }); },
+  show_game(id: string) {
+    const g = find(id), option = (o: string) => { const list = o === "none" ? [] : o.split("+"), [level, reason] = support(g, list.at(-1) ?? "none", list.length > 1); return { id: o, tools: list, level, reason }; };
+    const helix = g.setup.upscaler === "optiscaler+helixsr";
+    return ok({ ...g, status: status(g), folder: ".", folders: ["."], running: open === id, hint: g.setup.upscaler === "none" ? "" : g.setup.upscaler === "helixsr" ? "In the game, choose AMD FSR" : "In the game, choose DLSS, or FSR if there is no DLSS",
+      options: { upscaler: ["none", "optiscaler", "optiscaler+helixsr", "helixsr"].map(option), framegen: ["none", "mako"].map(option) },
+      settings: { optiscaler: controls.map((c) => ({ ...c, value: g.values[c.key] ?? (c.key === "output" && helix ? "fsr31" : c.value) })), helixsr: [], mako: [] } });
+  },
+  async apply_setup(id: string, upscaler: string, framegen: string) {
+    const g = find(id), next = { upscaler, framegen };
+    for (const t of used(next)) if (!tools.find((x) => x.id === t)!.installed) await get(t);
+    await wait(500);
+    g.setup = next; g.status = used(next).length ? "active" : "none"; versions(g);
+    const parts = [/opti/.test(upscaler) && `WINEDLLOVERRIDES="${g.values.proxy || "dxgi"}=n,b"`, framegen === "mako" && "~/.local/bin/mako-run"].filter(Boolean);
+    return ok({ launch_options: parts.length ? [...parts, "%command%"].join(" ") : "" });
+  },
+  async restore_game(id: string) { await wait(400); Object.assign(find(id), { setup: plain(), status: "none" }); return ok({ launch_options: "", left: [] }); },
+  async install_tool(id: string) {
+    await get(id);
+    const using = games.filter((g) => used(g.setup).includes(id)), names = (list: typeof games) => list.map((g) => g.name);
+    const closed = using.filter((g) => g.appid !== open);
+    closed.forEach(versions);
+    return ok({ version: "", updated: id === "mako" ? [] : names(closed), waiting: names(using.filter((g) => g.appid === open)), failed: [] });
+  },
+  async remove_tool(id: string) { await wait(500); Object.assign(tools.find((t) => t.id === id)!, { installed: false, version: "" }); return ok({}); },
+  set_setting(id: string, _tool: string, key: string, value: string) { const g = find(id); g.values[key] = value; if (key === "proxy" && /opti/.test(g.setup.upscaler)) g.status = "pending"; return ok({ apply: false }); },
+};
+const recorded = mako as Record<string, any>;
+function makoCall(name: string, args: any[]) {
+  if (name === "mako__update_profile_config_fields") {
+    for (const key of ["mako__get_profile_config", "mako__get_mako_config"]) Object.assign(recorded[key].config, args[1]);
+    return recorded.mako__get_profile_config;
+  }
+  return recorded[name] ?? { success: false, error: "Not part of this demo", message: "Not part of this demo" };
+}
+const lab: Record<string, (value: any) => void> = {
+  open: (id) => { open = id; }, offline: (on) => { offline = on; },
+  updates: () => { tools[0].latest = "0.9.5"; tools[2].latest = "3.5.0"; },
+  game_update: () => games.forEach((g) => { if (g.setup.upscaler !== "none") g.status = "damaged"; }),
+};
+(window as any).demo = {
+  events, plugin: () => import("../dist/index.js"),
+  async answer(path: string, args: any[]) {
+    const [, kind, name] = path.split("/");
+    if (kind === "lab") return lab[name](args[0]);
+    if (kind === "launch") return name === "get" ? launch[args[0]] ?? "" : (launch[args[0]] = args[1]);
+    if (name.startsWith("mako__")) return copy(makoCall(name, args));
+    try { return await calls[name](...args); } catch (e) { return e; }
+  },
+};

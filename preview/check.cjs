@@ -14,9 +14,9 @@ const shots = process.env.SHOTS;
   const shot = async (name) => { if (shots) { await page.waitForTimeout(250); await deck.screenshot({ path: `${shots}/${name}.png` }); } };
   const see = (text) => deck.getByText(text).first().waitFor({ timeout: 8000 });
   const press = (name, exact = true) => deck.getByRole("button", { name, exact }).first().click();
-  const launch = (id) => page.evaluate((a) => fetch("/launch/get", { method: "POST", headers: { "X-Preview": "1" }, body: JSON.stringify([a]) }).then((r) => r.json()).then((r) => r.ok), id);
+  const launch = (id) => page.evaluate((a) => window.demo ? window.demo.answer("/launch/get", [a]) : fetch("/launch/get", { method: "POST", headers: { "X-Preview": "1" }, body: JSON.stringify([a]) }).then((r) => r.json()).then((r) => r.ok), id);
   const step = async (name, fn) => { await fn(); console.log("ok  " + name); };
-  await page.goto(process.env.URL ?? "http://localhost:8088/?view=small");
+  await page.goto(process.env.PREVIEW_URL ?? "http://localhost:8088/?view=small");
   await see("Nothing to apply");
 
   await step("choose a game and a setup, download and apply", async () => {
@@ -46,6 +46,7 @@ const shots = process.env.SHOTS;
   await step("an open game is locked", async () => {
     await lab.locator("#open").selectOption("1091500"); await see("This game is open. Close it to switch tools."); await shot("7-open");
     assert.ok(await deck.getByRole("button", { name: "Restore original" }).isDisabled());
+    assert.equal(await deck.getByText("You can open the game").count(), 0);
     await lab.locator("#open").selectOption("");
   });
   await step("updates are found and reach the game", async () => {
