@@ -40,10 +40,16 @@ export function rowLine(game: GameRow, draft: Setup | undefined, running: string
   return { sign: game.status === "none" ? "can" : "ok", text: game.appid === running ? "Playing now" : setupName(game.setup, tools) };
 }
 
+/** RecompLauncher is a single entry, so it needs no shelf of its own. */
+export const shelfOf = (source: string): string => source === "recomp" ? "other" : source;
 /** Shelves for the list of games: one per source that has any. No shelves when everything is from Steam. */
 export function shelves(sources: Source[]): { id: string; name: string }[] {
-  const full = sources.filter((s) => s.games);
-  return full.length < 2 ? [] : [{ id: "", name: "All" }, ...full.map((s) => ({ id: s.id, name: `${s.name} ${s.games}` }))];
+  const full = new Map<string, { name: string; games: number }>();
+  for (const s of sources) {
+    const id = shelfOf(s.id), games = (full.get(id)?.games ?? 0) + s.games;
+    if (games) full.set(id, { name: id === "other" ? "Other" : s.name, games });
+  }
+  return full.size < 2 ? [] : [{ id: "", name: "All" }, ...[...full].map(([id, s]) => ({ id, name: `${s.name} ${s.games}` }))];
 }
 /** Other launchers on this Deck, and whether anything is left to do for them. */
 export const sourceLine = (s: Source): Line => s.text ? { sign: "wait", text: `${s.name}. ${s.text}` } : { sign: "ok", text: `${s.name}: ${count(s.games)}` };

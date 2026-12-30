@@ -59,6 +59,8 @@ test("games from other launchers", () => {
   const from = (id, name, games, text = "") => ({ id, name, games, text });
   assert.deepEqual(m.shelves([from("steam", "Steam", 4), from("lutris", "Lutris", 0)]), []);
   assert.deepEqual(m.shelves([from("steam", "Steam", 4), from("emudeck", "EmuDeck", 1)]).map((x) => x.name), ["All", "Steam 4", "EmuDeck 1"]);
+  assert.deepEqual(m.shelves([from("steam", "Steam", 4), from("recomp", "RecompLauncher", 1)]).map((x) => x.name), ["All", "Steam 4", "Other 1"]);
+  assert.deepEqual(m.shelves([from("steam", "Steam", 4), from("recomp", "RecompLauncher", 1), from("heroic", "Heroic", 2), from("other", "Other", 3)]).map((x) => x.name), ["All", "Steam 4", "Other 4", "Heroic 2"]);
   assert.deepEqual(m.sourceLine(from("emudeck", "EmuDeck", 1)), { sign: "ok", text: "EmuDeck: 1 game" });
   assert.equal(m.sourceLine(from("heroic", "Heroic", 0, "Set it there")).sign, "wait");
   assert.deepEqual(m.kindsOf(game({ source: "steam" })), ["upscaler", "framegen"]);

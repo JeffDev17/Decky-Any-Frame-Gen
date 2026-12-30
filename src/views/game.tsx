@@ -1,6 +1,6 @@
 import { Focusable } from "@decky/ui";
 import type { GameDetail, GameRow, Kind, Source } from "../backend";
-import { bestSetup, toolsOf, checkLine, foundText, knownLine, kindsOf, shelves, applyButton, managedBy, managedText, quirk, choiceName, iconOf, option, optionLine, rowLine, sameSetup, setupName, step, steps } from "../model";
+import { bestSetup, toolsOf, checkLine, foundText, knownLine, kindsOf, shelfOf, shelves, applyButton, managedBy, managedText, quirk, choiceName, iconOf, option, optionLine, rowLine, sameSetup, setupName, step, steps } from "../model";
 import { apply, applyBest, change, choose, draft, draftOf, fix, game, openMenu, restore, set, useApp } from "../state";
 import { OtherHere } from "./others";
 import { Art, Button, Icon, Note, Progress, Row, Sign, signColor } from "../ui/parts";
@@ -129,7 +129,7 @@ export function GameList({ big, after }: { big?: boolean; after: () => void }) {
   const s = useApp();
   if (!s.games.length) return <Nothing />;
   const all = shelves(s.sources), shelf = all.some((x) => x.id === s.shelf) ? s.shelf : "";
-  const rows = s.games.filter((g) => !shelf || g.source === shelf).sort((a, b) => Number(b.appid === s.open) - Number(a.appid === s.open) || Number(b.status !== "none") - Number(a.status !== "none"));
+  const rows = s.games.filter((g) => !shelf || shelfOf(g.source) === shelf).sort((a, b) => Number(b.appid === s.open) - Number(a.appid === s.open) || Number(b.status !== "none") - Number(a.status !== "none"));
   return (
     <Focusable className="afg-col" flow-children="vertical">
       {all.length > 0 && <Focusable className="afg-segs" flow-children="horizontal">
