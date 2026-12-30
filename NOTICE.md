@@ -1,0 +1,11 @@
+# Other people's work
+
+**Any Frame Gen** is Copyright (C) 2026 JeffDev17, under the GNU General Public License, version 3 or later (see `LICENSE`).
+
+| Project | Licence | How it is used |
+| --- | --- | --- |
+| [MAKO](https://github.com/eugeniosegala/MAKO), Eugenio Segala and contributors | GPL-3.0-or-later | Its Decky backend, panel and renderer are included. The source is unedited, at the version and commit in `upstream.json`. When its panel is bundled, `@decky/api` is replaced by `src/shims/mako-api.ts` so its calls reach its backend inside this plugin. Its notices are in `licenses/mako/` of the package. MAKO's frame generation model has its own non-commercial licence, described there. |
+| [OptiScaler](https://github.com/optiscaler/OptiScaler) | GPL-3.0 | Not included. Downloaded from its releases when you install it. |
+| [HelixSR](https://github.com/lonewolf0622/HelixSR), lonewolf0622 | HelixSR Freeware License | Not included. Downloaded from its releases when you install it. |
+
+This plugin was inspired by [Multi-Frame Gen](https://github.com/MWGIH/DeckyMultiFrameGen). It is not affiliated with any of these projects, Valve, AMD, Intel or NVIDIA.

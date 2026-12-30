@@ -57,8 +57,8 @@ class Plugin:
     async def list_games(self):
         return await self._run(games.ListGames)
 
-    async def show_game(self, appid):
-        return await self._run(games.ShowGame, appid)
+    async def show_game(self, appid, options=None):
+        return await self._run(games.ShowGame, appid, options)
 
     async def apply_setup(self, appid, upscaler, framegen, options):
         return await self._run(games.ApplySetup, appid, upscaler, framegen, options)

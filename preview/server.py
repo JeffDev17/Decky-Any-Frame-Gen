@@ -1,0 +1,160 @@
+"""The preview's backend: the plugin's real main.py, working on a pretend Deck in a temporary folder.
+
+Nothing outside that folder is read or changed. Downloads are small stand-ins that take a few
+seconds, unless started with --real, which uses the real releases from GitHub.
+"""
+import asyncio
+import json
+import logging
+import os
+import sys
+import threading
+import time
+import types
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+MAKO = ROOT / ".work/mako-release/Mako"
+sys.path[:0] = [str(ROOT / "tests"), str(ROOT), str(ROOT / "py_modules"), str(MAKO / "py_modules"), str(MAKO)]
+from support import UPSCALER, DeckCase, FakeGitHub  # noqa: E402
+
+GAMES = [
+    ("1091500", "Cyberpunk 2077", {"bin/x64/Cyberpunk2077.exe": "", "REDprelauncher.exe": "", "bin/x64/nvngx_dlss.dll": "",
+                                   "bin/x64/nvngx_dlssg.dll": "", "bin/x64/" + UPSCALER: "", "bin/x64/libxess.dll": ""}),
+    ("1817070", "Marvel's Spider-Man Remastered", {"Spider-Man.exe": "", "nvngx_dlss.dll": "", "libxess.dll": ""}),
+    ("1203620", "Enshrouded", {"enshrouded.exe": "", "nvngx_dlss.dll": ""}),
+    ("1551360", "Forza Horizon 5", {"ForzaHorizon5.exe": "", "nvngx_dlss.dll": "", "EasyAntiCheat/easyanticheat_x64.dll": ""}),
+    ("367520", "Hollow Knight", {"hollow_knight.x86_64": ""}),
+    ("1245620", "ELDEN RING", {"Game/eldenring.exe": "", "Game/start_protected_game.exe": ""}),
+    ("870780", "Control Ultimate Edition", {"Control_DX12.exe": "", "nvngx_dlss.dll": ""}),
+]
+
+
+class SlowGitHub(FakeGitHub):
+    fail = False
+
+    def latest(self, repo, asset):
+        release = super().latest(repo, asset)
+        release.size = 1000
+        return release
+
+    def download(self, release, target, progress=None):
+        size = 295_000_000 if "HelixSR" in release.url else 55_000_000
+        for i in range(1, 11):
+            time.sleep(0.15)
+            if progress:
+                progress(size * i // 10, size)
+        super().download(release, target)
+
+
+class Deck(DeckCase):
+    def runTest(self):
+        pass
+
+
+def serve(port, real):
+    deck = Deck()
+    deck.setUp()
+    os.environ["HOME"] = str(deck.home)
+    for appid, name, contents in GAMES:
+        deck.add_game(appid, name, files=contents)
+    events, launch = [], {"1817070": "-nosplash", "367520": "mangohud %command%"}
+
+    async def emit(event, *args):
+        events.append([event, *args])
+
+    fake = types.ModuleType("decky")
+    logging.basicConfig(level=logging.WARNING)
+    fake.__dict__.update(
+        DECKY_USER_HOME=str(deck.home), HOME=str(deck.home), DECKY_USER="deck", USER="deck", DECKY_PLUGIN_DIR=str(ROOT),
+        DECKY_PLUGIN_SETTINGS_DIR=str(deck.home / "settings"), DECKY_PLUGIN_RUNTIME_DIR=str(deck.home / "data"),
+        DECKY_PLUGIN_LOG_DIR=str(deck.home / "logs"), DECKY_PLUGIN_NAME="Any Frame Gen", DECKY_PLUGIN_VERSION="0.1.0",
+        DECKY_HOME=str(deck.home / "homebrew"), DECKY_VERSION="preview", logger=logging.getLogger("preview"), emit=emit)
+    for name in ("settings", "data", "logs"):
+        (deck.home / name).mkdir(exist_ok=True)
+    sys.modules["decky"] = fake
+    import main
+    plugin = main.Plugin()
+    app = plugin.app
+    hub = app.github if real else SlowGitHub()
+    app.github = hub
+    for tool in app.tools.values():
+        tool.github = hub
+    app.processes = deck.processes
+    loop = asyncio.new_event_loop()
+    threading.Thread(target=loop.run_forever, daemon=True).start()
+    wait = lambda coroutine: asyncio.run_coroutine_threadsafe(coroutine, loop).result(700)  # noqa: E731
+    wait(plugin._main())
+
+    def lab(what, value):
+        """The preview's own buttons."""
+        if what == "open":
+            deck.processes.open = {value} if value else set()
+        elif what == "updates" and not real:
+            hub.versions.update({"optiscaler/OptiScaler": "0.9.5", "lonewolf0622/HelixSR": "3.5.0"})
+        elif what == "offline" and not real:
+            hub.offline = value
+        elif what == "game_update":
+            for path in deck.steam.rglob("dxgi.dll"):
+                path.unlink()
+        return {}
+
+    class Handler(BaseHTTPRequestHandler):
+        def log_message(self, *args):
+            pass
+
+        def answer(self, body, kind="application/json", code=200):
+            self.send_response(code)
+            self.send_header("Content-Type", kind)
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            self.wfile.write(body)
+
+        def do_GET(self):
+            if self.path == "/events":
+                out, events[:] = list(events), []
+                return self.answer(json.dumps(out).encode())
+            files = {"/": "preview/index.html", "/shell.js": "out/preview/shell.js", "/index.js": "dist/index.js",
+                     "/index.js.map": "dist/index.js.map"}
+            name = files.get(self.path.split("?")[0])
+            if not name or not (ROOT / name).is_file():
+                return self.answer(b"not found", "text/plain", 404)
+            kind = "text/html; charset=utf-8" if name.endswith("html") else "text/javascript; charset=utf-8"
+            self.answer((ROOT / name).read_bytes(), kind)
+
+        def do_POST(self):
+            # Only this page may call: another site open in the browser cannot send this header.
+            if self.headers.get("X-Preview") != "1":
+                return self.answer(b"{}", code=403)
+            args = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)) or b"[]")
+            name = self.path.rsplit("/", 1)[1]
+            try:
+                if self.path.startswith("/lab/"):
+                    data = lab(name, *args)
+                elif self.path == "/launch/get":
+                    data = launch.get(args[0], "")
+                elif self.path == "/launch/set":
+                    data = launch[args[0]] = args[1]
+                elif name.startswith("_"):
+                    raise AttributeError(name)
+                else:
+                    data = wait(getattr(plugin, name)(*args))
+                self.answer(json.dumps({"ok": data}).encode())
+            except Exception as error:
+                logging.exception("%s", self.path)
+                self.answer(json.dumps({"error": str(error)}).encode())
+
+    server = ThreadingHTTPServer(("127.0.0.1", port), Handler)
+    print("Preview: http://localhost:%d   (Ctrl+C to stop)" % port, flush=True)
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        deck.doCleanups()
+
+
+if __name__ == "__main__":
+    serve(int(os.environ.get("PORT", "8088")), "--real" in sys.argv)

@@ -1,0 +1,37 @@
+{
+  "name": "any-frame-gen",
+  "version": "0.1.0",
+  "description": "Frame generation and upscaling tools for the Steam Deck in one Decky plugin",
+  "type": "module",
+  "license": "GPL-3.0-or-later",
+  "author": "JeffDev17",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/JeffDev17/Decky-Any-Frame-Gen.git"
+  },
+  "scripts": {
+    "mako": "node scripts/mako.mjs",
+    "build": "tsc --noEmit && rollup -c",
+    "package": "node scripts/package.mjs",
+    "preview": "node preview/start.mjs",
+    "test": "npm run test:backend && npm run test:ui",
+    "test:backend": "python3 -m unittest discover -s tests",
+    "test:ui": "node --test tests/*.test.mjs",
+    "test:screens": "node preview/check.cjs"
+  },
+  "devDependencies": {
+    "@decky/rollup": "^1.0.2",
+    "@decky/ui": "^4.16.5",
+    "@types/react": "^18.3.3",
+    "@types/react-dom": "^18.3.0",
+    "esbuild": "^0.28.2",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "rollup": "^4.71.1",
+    "typescript": "^5.9.3"
+  },
+  "dependencies": {
+    "@decky/api": "^1.2.0",
+    "tslib": "^2.9.1"
+  }
+}

@@ -76,17 +76,23 @@ class ListGames(GameOperation):
 
 
 class ShowGame(GameOperation):
-    def perform(self, appid: str) -> Result:
+    """`options` are the game's launch options in Steam, or None when they could not be read."""
+
+    def perform(self, appid: str, options: Optional[str] = None) -> Result:
         game, record = self.find(appid), self.app.store.record(appid)
         contents, ours = self.look(game, record)
         prefs = self.app.store.prefs(appid)
-        options = {}
+        offered = {}
         for kind in (UPSCALER, FRAMEGEN):
-            options[kind] = [dict(id=choice, tools=tools.ids(choice),
+            offered[kind] = [dict(id=choice, tools=tools.ids(choice),
                                   **self.support(self.context(game, contents, ours, choice)).to_dict())
                              for choice in tools.choices(self.app.tools, kind)]
         versions = {t.id: t.status().version for t in self.app.tools.values()}
         chosen = dict(prefs["ini"], **(changes.tuned(record) if record else {}))
+        status = self.status(record, versions, prefs)
+        if status == "active" and options is not None and \
+                not launch_options.present(options, Added.from_dict((record or {}).get("launch"))):
+            status = "pending"                      # someone edited the launch options
         settings = {}
         for tool in self.app.tools.values():
             settings[tool.id] = [
@@ -94,9 +100,9 @@ class ShowGame(GameOperation):
                  "options": [{"value": v, "name": n} for v, n in s.options],
                  "value": self._value(s, chosen, prefs["values"], record)} for s in tool.settings]
         return Result.success(
-            appid=game.appid, name=game.name, setup=setup_of(record), status=self.status(record, versions, prefs),
+            appid=game.appid, name=game.name, setup=setup_of(record), status=status,
             features=contents.features, anticheat=contents.anticheat, folders=contents.exe_dirs,
-            folder=self.context(game, contents, ours, "").exe_dir, options=options, settings=settings,
+            folder=self.context(game, contents, ours, "").exe_dir, options=offered, settings=settings,
             hint=(record or {}).get("hint", ""), running=appid in self.app.processes.running_apps())
 
     @staticmethod

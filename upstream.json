@@ -1,0 +1,10 @@
+{
+  "mako": {
+    "repo": "https://github.com/eugeniosegala/MAKO",
+    "version": "5.9.0",
+    "tag": "plugin-v5.9.0",
+    "commit": "0d4952ad762b464f06a27c7ed3350d3f07c3bdf3",
+    "sha256": "0447f2e9ec15a5cdbd6cf45edadbeb566132d9f8ef9c05c9db1a7876c555baca",
+    "license": "GPL-3.0-or-later"
+  }
+}

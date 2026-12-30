@@ -55,6 +55,13 @@ class Operations(DeckCase):
         self.assertEqual("~/.local/bin/mako-run %command%", self.ok(self.apply("10", fg="mako"))["launch_options"])
         self.assertEqual(self.before, self.snapshot(self.cp))
 
+    def test_edited_launch_options_are_noticed(self):
+        options = self.ok(self.apply("10", "optiscaler", "mako"))["launch_options"]
+        show = games.ShowGame(self.app)
+        self.assertEqual("active", self.ok(show("10", options))["status"])
+        self.assertEqual("pending", self.ok(show("10", "%command%"))["status"])
+        self.assertEqual(options, self.ok(self.apply("10", "optiscaler", "mako", ""))["launch_options"])
+
     def test_open_game_is_left_alone(self):
         self.processes.open = {"10"}
         self.fails(self.apply("10", "optiscaler"), "running")

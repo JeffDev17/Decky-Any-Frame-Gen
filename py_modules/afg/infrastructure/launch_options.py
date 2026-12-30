@@ -91,3 +91,10 @@ def remove(options: str, added: Added) -> str:
     if added.command and text.strip().startswith(COMMAND):
         text = text.strip()[len(COMMAND):]
     return _squeeze(text)
+
+
+def present(options: str, added: Added) -> bool:
+    """False when our part is gone, for example because the launch options were edited by hand."""
+    found = _OVERRIDES.search(options)
+    names = _overridden(found.group(1).strip("\"'")) if found else []
+    return all(d.lower() in names for d in added.dlls) and (not added.wrapper or added.wrapper in options)

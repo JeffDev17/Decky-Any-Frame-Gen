@@ -1,0 +1,11 @@
+{
+  "name": "Any Frame Gen",
+  "author": "JeffDev17",
+  "flags": [],
+  "api_version": 1,
+  "publish": {
+    "tags": ["framegen", "upscaling", "fsr", "optiscaler", "mako", "helixsr"],
+    "description": "OptiScaler, MAKO and HelixSR in one place: pick what each game uses, see what is installed, and undo it any time.",
+    "image": "https://opengraph.githubassets.com/1/JeffDev17/Decky-Any-Frame-Gen"
+  }
+}

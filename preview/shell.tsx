@@ -1,0 +1,133 @@
+// A small stand-in for Steam and Decky, so the plugin's real bundle (dist/index.js) runs in Chrome.
+// Keys: arrows move the focus like the D-pad, Enter is A, Q and E are L1 and R1.
+import * as React from "react";
+import * as ReactDOM from "react-dom";
+import { createRoot } from "react-dom/client";
+
+const w = window as any, h = React.createElement;
+const post = async (path: string, args: unknown[]) => {
+  const r = await fetch(path, { method: "POST", headers: { "X-Preview": "1" }, body: JSON.stringify(args) });
+  const data = await r.json();
+  if (data.error) throw new Error(data.error);
+  return data.ok;
+};
+
+// ------------------------------------------------------------------ Steam
+const lab = { open: "", view: new URLSearchParams(location.search).get("view") ?? "small", plugin: null as any, routes: {} as Record<string, any>, modals: [] as any[] };
+const redraws = new Set<() => void>();
+const redraw = () => redraws.forEach((f) => f());
+const useRedraw = () => { const [, f] = React.useReducer((n: number) => n + 1, 0); React.useEffect(() => { redraws.add(f); return () => { redraws.delete(f); }; }, []); };
+const Router = { get MainRunningApp() { return lab.open ? { appid: Number(lab.open), display_name: "Game" } : undefined; } };
+w.SteamClient = { Apps: {
+  RegisterForAppDetails(id: number, fn: any) { void post("/launch/get", [String(id)]).then((o) => fn({ strLaunchOptions: o })); return { unregister() {} }; },
+  SetAppLaunchOptions(id: number, options: string) { void post("/launch/set", [String(id), options]); },
+} };
+
+// ------------------------------------------------------------------ @decky/ui
+const GamepadButton = { INVALID: 0, OK: 1, CANCEL: 2, SECONDARY: 3, OPTIONS: 4, BUMPER_LEFT: 5, BUMPER_RIGHT: 6, TRIGGER_LEFT: 7, TRIGGER_RIGHT: 8, DIR_UP: 9, DIR_DOWN: 10, DIR_LEFT: 11, DIR_RIGHT: 12, SELECT: 13, START: 14 };
+const known = /^(aria-|data-|on(Click|Key|Focus|Blur|Mouse|Pointer|Touch|Change)|style$|className$|role$|id$|title$|tabIndex$|children$)/;
+const dom = (p: any) => Object.fromEntries(Object.entries(p).filter(([k]) => known.test(k)));
+const Focusable = React.forwardRef((p: any, outer: any) => {
+  const ref = React.useRef<HTMLDivElement>(null), fn = React.useRef<any>();
+  fn.current = p.onButtonDown;
+  React.useImperativeHandle(outer, () => ref.current);
+  React.useEffect(() => {
+    const on = (e: any) => fn.current?.(e);
+    ref.current!.addEventListener("vgp_button", on);
+    return () => ref.current?.removeEventListener("vgp_button", on);
+  }, []);
+  const active = p.onActivate || p.onClick;
+  return h("div", { ...dom(p), ref, tabIndex: active ? 0 : undefined, onClick: p.onClick ?? p.onActivate });
+});
+const DialogButton = React.forwardRef((p: any, ref: any) => h("button", { type: "button", ...dom(p), ref, disabled: p.disabled, className: "DialogButton " + (p.className ?? "") }));
+const box = (cls: string) => (p: any) => h("div", { ...dom(p), className: cls + " " + (p.className ?? "") });
+const Field = (p: any) => h("div", { className: "s-field" }, h("span", null, p.icon, p.label), p.children, p.description && h("div", { className: "s-desc" }, p.description));
+const Toggle = (p: any) => h("input", { type: "checkbox", checked: !!(p.value ?? p.checked), disabled: p.disabled, onChange: (e: any) => p.onChange?.(e.target.checked) });
+const SliderField = (p: any) => h(Field, p, h("span", null, p.value), h("input", { type: "range", "aria-label": String(p.label ?? "value"), min: p.min, max: p.max, step: p.step, value: p.value, disabled: p.disabled, onChange: (e: any) => p.onChange?.(Number(e.target.value)) }));
+const Dropdown = (p: any) => { const list = p.rgOptions ?? []; return h("select", { "aria-label": p.menuLabel ?? "options", disabled: p.disabled, value: list.findIndex((o: any) => o.data === p.selectedOption), onChange: (e: any) => p.onChange?.(list[Number(e.target.value)]) },
+  h("option", { value: -1, disabled: true }, p.strDefaultLabel ?? ""), list.map((o: any, i: number) => h("option", { key: i, value: i }, typeof o.label === "string" ? o.label : String(o.data)))); };
+const ModalRoot = (p: any) => h("div", null, p.children);
+const ConfirmModal = (p: any) => { const close = () => p.closeModal?.(); return h("div", null, h("h2", null, p.strTitle), h("p", null, p.strDescription), p.children,
+  h(DialogButton, { onClick: () => { p.onOK?.(); close(); } }, p.strOKButtonText ?? "OK"), h("p", null), h(DialogButton, { onClick: () => { p.onCancel?.(); close(); } }, p.strCancelButtonText ?? "Cancel")); };
+const showModal = (node: any) => { const entry: any = {}; entry.Close = () => { lab.modals = lab.modals.filter((m) => m !== entry); redraw(); };
+  entry.node = React.cloneElement(node, { closeModal: entry.Close }); lab.modals = [...lab.modals, entry]; redraw(); return entry; };
+w.SP_REACT = React; w.SP_REACTDOM = ReactDOM; w.SP_JSX = { jsx: h };
+w.DFL = {
+  GamepadButton, Focusable, DialogButton, Field, Toggle, SliderField, Dropdown, ModalRoot, ConfirmModal, showModal, Router,
+  ToggleField: (p: any) => h(Field, p, h(Toggle, p)), DropdownItem: (p: any) => h(Field, p, h(Dropdown, p)),
+  ButtonItem: (p: any) => h("div", null, p.label, h(DialogButton, p), p.description && h("div", { className: "s-desc" }, p.description)),
+  TextField: (p: any) => h("input", { type: "text", "aria-label": p.label ?? "text", value: p.value, onChange: p.onChange }),
+  PanelSection: (p: any) => h("div", { className: "s-section" }, p.title && h("h3", null, p.title), p.children), PanelSectionRow: box("s-row"),
+  DialogHeader: box("s-title"), DialogBody: box(""), DialogControlsSection: box(""), Spinner: () => h("span", null, "…"),
+  gamepadDialogClasses: {}, staticClasses: { Title: "s-title" }, QuickAccessTab: { Decky: 7 }, findModuleExport: () => undefined, findVar: () => undefined, findSP: () => window,
+  Navigation: { Navigate: (r: string) => { if (lab.routes[r]) { lab.view = "full"; redraw(); } }, CloseSideMenus() {}, OpenQuickAccessMenu() { lab.view = "small"; redraw(); }, NavigateToExternalWeb: (u: string) => console.log("[preview] would open", u) },
+};
+
+// ------------------------------------------------------------------ @decky/api
+const listeners: Record<string, Set<any>> = {};
+const call = (route: string, ...args: unknown[]) => post("/call/" + route, args);
+w.__DECKY_SECRET_INTERNALS_DO_NOT_USE_OR_YOU_WILL_BE_FIRED_deckyLoaderAPIInit = { connect: (version: number) => ({
+  _version: version, call, callable: (route: string) => (...args: unknown[]) => call(route, ...args),
+  addEventListener: (e: string, f: any) => { (listeners[e] ??= new Set()).add(f); return f; }, removeEventListener: (e: string, f: any) => listeners[e]?.delete(f),
+  routerHook: { addRoute: (r: string, c: any) => { lab.routes[r] = c; }, removeRoute: (r: string) => { delete lab.routes[r]; } },
+  toaster: { toast: (t: any) => console.log("[preview] toast", t.title, t.body) }, openFilePicker: async () => { throw new Error("no files in the preview"); },
+  useQuickAccessVisible: () => true,
+}) };
+setInterval(async () => { for (const [name, ...args] of await (await fetch("/events")).json()) listeners[name]?.forEach((f) => f(...args)); }, 250);
+
+// ------------------------------------------------------------------ controller
+const press = (button: number) => (document.activeElement && document.querySelector("#deck")!.contains(document.activeElement) ? document.activeElement : document.querySelector("#deck [role=tablist]"))
+  ?.dispatchEvent(new CustomEvent("vgp_button", { bubbles: true, detail: { button } }));
+document.addEventListener("keydown", (e) => {
+  if ((e.target as Element).matches("select, input")) return;
+  const key = e.key.toLowerCase();
+  if (key === "q" || key === "e") return void press(key === "q" ? 5 : 6);
+  const d = ({ arrowup: [0, -1], arrowdown: [0, 1], arrowleft: [-1, 0], arrowright: [1, 0] } as Record<string, number[]>)[key];
+  if (!d) return;
+  e.preventDefault();
+  const all = [...document.querySelectorAll<HTMLElement>("#deck button:not(:disabled), #deck [tabindex='0'], #deck input, #deck select")].filter((x) => x.offsetParent);
+  const from = document.activeElement?.getBoundingClientRect();
+  if (!from || !all.includes(document.activeElement as HTMLElement)) return all[0]?.focus();
+  const mid = (r: DOMRect) => [r.x + r.width / 2, r.y + r.height / 2], [x, y] = mid(from);
+  let best: HTMLElement | undefined, score = Infinity;
+  for (const item of all) {
+    const r = item.getBoundingClientRect(), [a, b] = mid(r), along = d[0] ? (a - x) * d[0] : (b - y) * d[1];
+    const beside = d[0] ? Math.max(0, r.top - from.bottom, from.top - r.bottom) : Math.max(0, r.left - from.right, from.left - r.right);
+    if (along > 2 && along + beside * 4 < score) { score = along + beside * 4; best = item; }
+  }
+  best?.focus();
+  best?.scrollIntoView({ block: "nearest" });
+});
+
+// ------------------------------------------------------------------ the pretend Deck
+function Deck() {
+  useRedraw();
+  const Page = lab.routes["/any-frame-gen"];
+  return h(React.Fragment, null,
+    lab.view === "full" && Page && h("div", { id: "route" }, h(Page)),
+    lab.view === "small" && h("div", { id: "qam" }, h("div", { className: "rail" }), h("div", { className: "body" }, lab.plugin?.titleView, lab.plugin?.content)),
+    h("div", { className: "bar", style: { top: 0 } }, "Steam"), h("div", { className: "bar", style: { bottom: 0 } }, "A Select   B Back"),
+    lab.modals.map((m, i) => h("div", { key: i, className: "s-modal", role: "dialog" }, h("div", null, m.node))));
+}
+function Lab() {
+  useRedraw();
+  const [games, setGames] = React.useState<any[]>([]);
+  const [offline, setOffline] = React.useState(false);
+  React.useEffect(() => { void call("list_games").then((r) => setGames(r.data.games)); }, []);
+  const view = (name: string) => () => { lab.view = name; redraw(); };
+  return h(React.Fragment, null, h("b", null, "Preview"), h("button", { onClick: view("small") }, "Small panel"), h("button", { onClick: view("full") }, "Full screen"),
+    h("label", null, "Open game: ", h("select", { id: "open", value: lab.open, onChange: async (e: any) => { const v = e.target.value; await post("/lab/open", [v]); lab.open = v; redraw(); } },
+      h("option", { value: "" }, "none"), games.map((g) => h("option", { key: g.appid, value: g.appid }, g.name)))),
+    h("button", { onClick: () => post("/lab/updates", [true]) }, "Publish tool updates"),
+    h("button", { onClick: () => post("/lab/game_update", [true]) }, "Game update breaks files"),
+    h("label", null, h("input", { type: "checkbox", checked: offline, onChange: (e: any) => { setOffline(e.target.checked); void post("/lab/offline", [e.target.checked]); } }), " No internet"),
+    h("span", null, "Arrows: D-pad, Enter: A, Q/E: L1/R1"));
+}
+void (async () => {
+  const url = "/index.js";
+  const made = await import(url);
+  lab.plugin = made.default();
+  createRoot(document.getElementById("lab")!).render(h(Lab));
+  createRoot(document.getElementById("deck")!).render(h(Deck));
+  document.body.dataset.ready = "1";
+})();

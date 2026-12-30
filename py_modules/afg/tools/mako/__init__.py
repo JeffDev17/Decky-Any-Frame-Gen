@@ -25,7 +25,7 @@ class Mako(Tool):
     about = "Adds frames from outside the game, so it works in almost any"
     combines = "Works with every upscaler"
     repo = "eugeniosegala/MAKO"
-    size_mb = 13
+    size_mb = 0                 # comes with this plugin
 
     def __init__(self, root: Path, github: GitHub, host: MakoHost, plugins_dir: Path):
         self.root = root / self.id

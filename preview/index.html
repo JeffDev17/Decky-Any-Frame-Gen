@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Any Frame Gen preview</title><link rel="icon" href="data:,">
+<style>
+body{margin:0;background:#1b1f24;color:#dcdedf;font:14px/1.4 "Motiva Sans",Figtree,system-ui,sans-serif}
+#lab{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;padding:10px 16px;background:#101317}
+#lab button,#lab select{font:inherit;padding:5px 10px}
+#deck{position:relative;width:854px;height:534px;margin:16px;overflow:hidden;background:linear-gradient(160deg,#20404a,#8a5b3c);transform-origin:0 0}
+#route,#qam{position:absolute;inset:0}
+#qam{left:auto;width:348px;background:#0e141b;display:flex}
+#qam .rail{width:48px;background:#070a0e}
+#qam .body{width:300px;overflow-y:auto;padding:52px 0 40px;box-sizing:border-box}
+.bar{position:absolute;left:0;right:0;height:40px;background:#000a;z-index:5;display:flex;align-items:center;padding:0 14px;box-sizing:border-box;font-size:12px}
+.s-title{font-size:16px;font-weight:700;padding:0 12px 10px;box-sizing:border-box}
+.DialogButton{font:inherit;border:0;border-radius:2px;background:#3d4450;color:#fff;padding:10px 16px;width:100%;cursor:pointer}
+.DialogButton:disabled{opacity:.5;cursor:default}
+.s-section{padding:8px 16px}.s-section>h3{font-size:12px;text-transform:uppercase;margin:4px 0}.s-row{padding:4px 0}
+.s-field{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.s-field>span:first-child{flex:1;min-width:0}.s-desc{font-size:12px;color:#8b929a;width:100%}
+.s-field input[type=range]{width:100%}
+.s-modal{position:absolute;inset:0;background:#000b;z-index:20;display:flex;align-items:center;justify-content:center}
+.s-modal>div{background:#23262e;padding:20px;width:480px;max-height:460px;overflow:auto}
+:focus-visible{outline:2px solid #fff}
+</style></head>
+<body><div id="lab"></div><div id="deck"></div>
+<script src="/shell.js"></script></body></html>
