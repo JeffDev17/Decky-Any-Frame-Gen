@@ -1,4 +1,5 @@
 // Colours and sizes from the approved mock, for Steam's 854 x 534 screen. Doubled class names win over Steam's own.
+// Button colours are !important: Steam paints a button grey after a touch and leaves it so until something else is touched.
 export const css = `
 .afg{color:#eef7f1;font-size:13px;line-height:1.3}
 .afg *{box-sizing:border-box}
@@ -10,14 +11,14 @@ export const css = `
 .afg .afg-row{display:flex;gap:8px;align-items:flex-start}.afg .afg-row svg{margin-top:1px}
 .afg .afg-cut{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .afg .afg-btn.afg-btn{display:flex;align-items:center;justify-content:center;gap:7px;width:100%;min-width:0;height:auto;min-height:38px;margin:0;
-  padding:6px 12px;border:1px solid #37805a;border-radius:9px;background:linear-gradient(135deg,#123424,#1a5236);color:#eafff2;
+  padding:6px 12px;border:1px solid #37805a;border-radius:9px;background:linear-gradient(135deg,#123424,#1a5236)!important;color:#eafff2!important;
   font-size:13px;font-weight:700;line-height:1.2;text-align:center;transition:none}
-.afg .afg-btn.afg-go.afg-go{background:linear-gradient(135deg,#7af0a6,#35bd6d);border-color:#a4f7c3;color:#04200f}
-.afg .afg-btn.afg-card.afg-card{background:linear-gradient(150deg,#15251d,#101c16);border-color:#274034;justify-content:flex-start;text-align:left;padding:6px 10px;font-weight:500}
-.afg .afg-btn.afg-seg.afg-seg{width:auto;min-height:32px;padding:4px 10px;background:#14231b;border-color:#2f4b3d;color:#dcebe2}
-.afg .afg-btn.afg-seg.afg-on{background:linear-gradient(135deg,#7af0a6,#35bd6d);border-color:#a4f7c3;color:#04200f}
-.afg .afg-btn.afg-card.afg-on{background:linear-gradient(135deg,#143f29,#1b5a39);border-color:#5be08f}
-.afg .afg-btn.afg-btn:disabled,.afg .afg-btn.afg-btn.Disabled{background:#17211c;border-color:#2a3a32;color:#93a69b;opacity:1}
+.afg .afg-btn.afg-go.afg-go{background:linear-gradient(135deg,#7af0a6,#35bd6d)!important;border-color:#a4f7c3!important;color:#04200f!important}
+.afg .afg-btn.afg-card.afg-card{background:linear-gradient(150deg,#15251d,#101c16)!important;border-color:#274034!important;justify-content:flex-start;text-align:left;padding:6px 10px;font-weight:500}
+.afg .afg-btn.afg-seg.afg-seg{width:auto;min-height:32px;padding:4px 10px;background:#14231b!important;border-color:#2f4b3d!important;color:#dcebe2!important}
+.afg .afg-btn.afg-seg.afg-on{background:linear-gradient(135deg,#7af0a6,#35bd6d)!important;border-color:#a4f7c3!important;color:#04200f!important}
+.afg .afg-btn.afg-card.afg-on{background:linear-gradient(135deg,#143f29,#1b5a39)!important;border-color:#5be08f!important}
+.afg .afg-btn.afg-btn:disabled,.afg .afg-btn.afg-btn.Disabled{background:#17211c!important;border-color:#2a3a32!important;color:#93a69b!important;opacity:1}
 .afg .afg-btn.afg-btn.gpfocus,.afg .afg-btn.afg-btn:focus-visible{outline:2px solid #fff;outline-offset:2px}
 .afg .afg-btn.afg-square.afg-square{width:36px;flex:none;padding:0}
 .afg .afg-btn.afg-fit.afg-fit{width:auto;flex:none}
@@ -26,11 +27,11 @@ export const css = `
 .afg .afg-ruler{position:absolute;visibility:hidden;display:flex;gap:4px;white-space:nowrap;pointer-events:none;left:0;right:0}
 .afg .afg-ruler .afg-tab{flex:none;padding:0 10px;display:flex;gap:6px;border:1px solid;font-size:13px;font-weight:700}
 .afg .afg-tablist{display:flex;gap:4px}
-.afg .afg-btn.afg-seg.afg-tab{flex:1 1 auto;white-space:nowrap;padding:4px 8px;background:transparent;border-color:transparent;color:#a3b8ac}
-.afg .afg-btn.afg-seg.afg-tab.afg-on{background:linear-gradient(180deg,transparent,#143424);color:#7df0a8;box-shadow:inset 0 -3px 0 #5be08f;border-radius:9px 9px 0 0}
+.afg .afg-btn.afg-seg.afg-tab{flex:1 1 auto;white-space:nowrap;padding:4px 8px;background:transparent!important;border-color:transparent!important;color:#a3b8ac!important}
+.afg .afg-btn.afg-seg.afg-tab.afg-on{background:linear-gradient(180deg,transparent,#143424)!important;color:#7df0a8!important;box-shadow:inset 0 -3px 0 #5be08f;border-radius:9px 9px 0 0}
 .afg .afg-big .afg-btn.afg-seg.afg-tab{flex:0 0 auto;padding:6px 13px;min-height:44px}
-.afg .afg-plain .afg-btn.afg-seg.afg-tab{background:#14231b;border-color:#2f4b3d;color:#dcebe2;border-radius:9px;box-shadow:none}
-.afg .afg-plain .afg-btn.afg-seg.afg-tab.afg-on{background:linear-gradient(135deg,#7af0a6,#35bd6d);border-color:#a4f7c3;color:#04200f}
+.afg .afg-plain .afg-btn.afg-seg.afg-tab{background:#14231b!important;border-color:#2f4b3d!important;color:#dcebe2!important;border-radius:9px;box-shadow:none}
+.afg .afg-plain .afg-btn.afg-seg.afg-tab.afg-on{background:linear-gradient(135deg,#7af0a6,#35bd6d)!important;border-color:#a4f7c3!important;color:#04200f!important}
 .afg .afg-tabicon{position:relative;display:flex}.afg [data-names=true] .afg-tabicon:has(i){margin-right:6px}.afg .afg-tabicon i{position:absolute;right:-9px;top:-5px;display:flex;border-radius:9px;background:#0a120e}
 .afg .afg-art{position:relative;flex:none;border-radius:5px;overflow:hidden;display:flex;align-items:flex-end;padding:3px;font-size:10px;font-weight:800;color:#fff;text-shadow:0 0 3px #000}
 .afg .afg-art img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}

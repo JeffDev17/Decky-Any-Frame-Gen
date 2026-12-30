@@ -1,7 +1,7 @@
 // One shared state for the small panel and the full screen, and everything the person can do.
 import { useEffect, useReducer } from "react";
 import { addEventListener, removeEventListener } from "@decky/api";
-import { launchNews, type News, type Told } from "./model";
+import { launchNews, sameSetup, type News, type Told } from "./model";
 import * as backend from "./backend";
 import type { GameDetail, GameRow, Keep, Kind, Others, PluginInfo, Setup, Source, Tool } from "./backend";
 import * as steam from "./steam";
@@ -242,8 +242,11 @@ export async function check(force: boolean) {
 
 export async function change(g: GameDetail, tool: string, key: string, value: string) {
   const answer = await backend.setSetting(g.appid, tool, key, value);
+  hush(g.appid);
   if (!answer.ok) say(g.appid, false, answer.message);
   await look(g.appid);
+  // A switch does what it says at once. With the game open, or other choices waiting, the screen says what is left to do.
+  if (answer.ok && answer.data.apply && key === "keep" && state.open !== g.appid && sameSetup(draftOf(g), g.setup)) await apply(g);
 }
 
 export const setNotices = async (on: boolean) => { set({ notices_on: on }); await backend.setNotices(on); };

@@ -163,18 +163,20 @@ export function ToolPage({ id }: { id: string }) {
       <UseHere t={t} />
       {items.length > 1 && <TabRow plain items={items} active={active} onPick={setGroup} />}
       {open && <Row line={{ sign: "wait", text: "Changes show up after the game restarts" }} />}
-      {g.status === "pending" && toolsOf(g.setup).includes(id) && <Note notice={{ good: false, text: "A change is waiting. Apply it again under This game." }} />}
-      {all.filter((x) => x.group === active).map((x) => <Control key={x.key} x={x} onPick={(v) => void change(g, id, x.key, v)} />)}
+      {s.busy && <Progress busy={s.busy} />}
+      {!s.busy && s.notices[g.appid] && <Note notice={s.notices[g.appid]} />}
+      {!s.busy && g.status === "pending" && toolsOf(g.setup).includes(id) && <Note notice={{ good: false, text: "A change is waiting. Apply it again under This game." }} />}
+      {all.filter((x) => x.group === active).map((x) => <Control key={x.key} x={x} disabled={!!s.busy} onPick={(v) => void change(g, id, x.key, v)} />)}
       {!all.length && <div className="afg-card">HelixSR has nothing to set here. Pick how it runs under This game: inside OptiScaler, or on its own in games with FSR 3.1.</div>}
     </div>
   );
 }
 
-const Control = ({ x, onPick }: { x: Setting; onPick: (value: string) => void }) => (
+const Control = ({ x, disabled, onPick }: { x: Setting; disabled: boolean; onPick: (value: string) => void }) => (
   <div className="afg-card afg-setting">
     <div className="afg-grow"><b>{x.label}</b><br /><span className="afg-dim">{x.help}</span></div>
     <Focusable className="afg-segs" flow-children="horizontal">
-      {x.options.map((o) => <Button key={o.value} look="seg" pressed={o.value === x.value} onClick={() => onPick(o.value)}>{o.name}</Button>)}
+      {x.options.map((o) => <Button key={o.value} look="seg" pressed={o.value === x.value} disabled={disabled} onClick={() => onPick(o.value)}>{o.name}</Button>)}
     </Focusable>
   </div>
 );

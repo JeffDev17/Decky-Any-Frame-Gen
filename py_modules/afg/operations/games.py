@@ -91,6 +91,8 @@ class GameOperation(Operation):
         wanted = prefs["values"]
         if any(wanted.get(k, "") not in ("", record.get("prefs", {}).get(k, "")) for k in ("proxy", "exe_dir")):
             return "pending"
+        if "optiscaler" in record["tools"] and wanted.get("keep", "") != record.get("prefs", {}).get("keep", ""):
+            return "pending"
         if any(versions.get(t, v) != v for t, v in record.get("versions", {}).items() if versions.get(t)):
             return "outdated"                       # the tool was updated, this game still has the old files
         return "active"
@@ -152,7 +154,7 @@ class ShowGame(GameOperation):
             settings[tool.id] = [
                 {"key": s.key, "label": s.label, "help": s.help, "group": s.group,
                  "options": [{"value": v, "name": n} for v, n in s.options],
-                 "value": self._value(s, chosen, prefs["values"], record)} for s in tool.settings]
+                 "value": self._value(s, chosen, prefs["values"], record)} for s in tool.settings if tool.offers(s, plain)]
         return Result.success(
             appid=game.appid, name=game.name, source=game.source, detail=game.detail, steam=game.steam, keep=game.keep,
             notes=self._notes(game), setup=setup_of(record), status=status,

@@ -166,6 +166,27 @@ class KnownSetups(DeckCase):
         self.assertEqual(before, self.snapshot(folder))
         self.assertEqual("", self.app.store.prefs("3949040")["values"].get("keep", ""))
 
+    def test_switching_keep_on_is_not_forgotten(self):
+        self.rv()
+        self.ok(self.apply("3949040", "optiscaler"))
+        put = games.SetSetting(self.app)
+        self.assertTrue(self.ok(put("3949040", "optiscaler", "keep", "on"))["apply"])
+        self.assertEqual("pending", self.show("3949040")["status"])
+        options = self.ok(self.apply("3949040", "optiscaler"))["launch_options"]
+        self.assertIn(KEEP, options)
+        self.assertEqual("active", self.show("3949040")["status"])
+        self.ok(put("3949040", "optiscaler", "keep", ""))
+        self.assertEqual("pending", self.show("3949040")["status"])
+        self.assertNotIn(KEEP, self.ok(self.apply("3949040", "optiscaler"))["launch_options"])
+        self.assertEqual("active", self.show("3949040")["status"])
+
+    def test_keep_is_only_offered_where_it_can_work(self):
+        self.rv()
+        self.add_game("7", "Some Other Game", files={"Game.exe": "x", "nvngx_dlss.dll": ""})
+        keys = lambda appid: [s["key"] for s in self.show(appid)["settings"]["optiscaler"]]  # noqa: E731
+        self.assertIn("keep", keys("3949040"))
+        self.assertNotIn("keep", keys("7"))
+
     def test_never_loaded_tries_the_next_name_until_none_is_left(self):
         folder = self.rv()
         options = self.ok(self.apply("3949040", "optiscaler"))["launch_options"]

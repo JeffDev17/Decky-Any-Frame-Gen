@@ -48,7 +48,7 @@ class Setting:
     label: str
     help: str
     options: List[Tuple[str, str]]              # (value, shown name)
-    default: str
+    default: str = ""
     ini: Optional[Tuple[str, str]] = None
     group: str = "Upscaler"
 
@@ -132,6 +132,10 @@ class Tool:
 
     def supports(self, ctx: GameContext) -> Support:
         return Support()
+
+    def offers(self, setting: Setting, ctx: GameContext) -> bool:
+        """False hides a setting that does nothing in this game."""
+        return True
 
     def contribute(self, plan: Plan, ctx: GameContext) -> None:
         raise NotImplementedError

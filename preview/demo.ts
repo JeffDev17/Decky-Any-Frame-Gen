@@ -38,12 +38,12 @@ const control = (key: string, group: string, label: string, help: string, option
 const onOff = [["auto", "Off"], ["true", "On"]];
 const controls = [
   control("output", "Upscaler", "Output", "What draws the final picture.", [["auto", "XeSS"], ["fsr31", "FSR 3.1 / 4"], ["fsr22", "FSR 2.2"]]),
+  control("keep", "Upscaler", "Keep DLSS on", "For when this game turns DLSS off after you change its graphics options.", [["", "Off"], ["on", "On"]]),
   control("int8", "Upscaler", "FSR 4 on this GPU", "Asks FSR for its lighter FSR 4 model. Needs the FSR output.", onOff),
   control("sharp", "Picture", "Sharpness", "Replaces the game's own sharpening.", [["auto", "Game's own"], ["true", "Custom"]]),
   control("sharpness", "Picture", "Sharpness level", "Used when Sharpness is Custom.", [["0.0", "None"], ["auto", "Low"], ["0.5", "Medium"], ["0.8", "High"]], "auto"),
   control("fps", "Picture", "FPS overlay", "OptiScaler's own counter, to check that it is running.", onOff),
   control("proxy", "Loading", "Load as", "Automatic picks what this game loads. Change it only if you know which one it needs.", [["", "Automatic"], ["dxgi", "dxgi"], ["winmm", "winmm"], ["version", "version"]]),
-  control("keep", "Loading", "Keep DLSS on", "For Unreal Engine games that turn DLSS off when you change their graphics options.", [["", "Off"], ["on", "On"]]),
   control("log", "Loading", "Log file", "Lets this plugin tell whether it worked after you play.", onOff, "true")];
 
 const keepArg = ' -ExecCmds="r.NGX.DLSS.Enable 1,r.TemporalAA.Upscaler 1,r.AntiAliasingMethod 4"';
@@ -95,7 +95,7 @@ const calls: Record<string, (...a: any[]) => any> = {
     const helix = g.setup.upscaler === "optiscaler+helixsr";
     return ok({ ...g, check: check(g), other: { found: id in theirs, who: theirs[id] ?? "", can: !!theirs[id] }, status: status(g), folder: ".", folders: ["."], running: open === id, hint: g.setup.upscaler === "none" ? "" : g.setup.upscaler === "helixsr" ? "In the game, choose AMD FSR" : "In the game, turn on DLSS",
       options: { upscaler: ["none", "optiscaler", "optiscaler+helixsr", "helixsr"].map(option), framegen: ["none", "mako"].map(option) },
-      settings: { optiscaler: controls.map((c) => ({ ...c, value: g.values[c.key] ?? (c.key === "output" && helix ? "fsr31" : c.value) })), helixsr: [], mako: [] } });
+      settings: { optiscaler: controls.filter((c) => c.key !== "keep" || g.engine === "Unreal Engine").map((c) => ({ ...c, value: g.values[c.key] ?? (c.key === "output" && helix ? "fsr31" : c.value) })), helixsr: [], mako: [] } });
   },
   async apply_setup(id: string, upscaler: string, framegen: string) {
     const g = find(id), next = { upscaler, framegen };
@@ -140,7 +140,7 @@ const calls: Record<string, (...a: any[]) => any> = {
     return ok({ version: "", updated: id === "mako" ? [] : names(closed), waiting: names(using.filter((g) => g.appid === open)), failed: [] });
   },
   async remove_tool(id: string) { await wait(500); Object.assign(tools.find((t) => t.id === id)!, { installed: false, version: "" }); return ok({}); },
-  set_setting(id: string, _tool: string, key: string, value: string) { const g = find(id); g.values[key] = value; if (key === "proxy" && /opti/.test(g.setup.upscaler)) g.status = "pending"; return ok({ apply: false }); },
+  set_setting(id: string, _tool: string, key: string, value: string) { const g = find(id); g.values[key] = value; if (key === "proxy" && /opti/.test(g.setup.upscaler)) g.status = "pending"; return ok({ apply: key === "keep" && /opti/.test(g.setup.upscaler) }); },
 };
 const recorded = mako as Record<string, any>;
 function makoCall(name: string, args: any[]) {
@@ -153,7 +153,7 @@ function makoCall(name: string, args: any[]) {
 const lab: Record<string, (value: any) => void> = {
   uninstall: () => { others.plugin = false; },
   open: (id) => { open = id; }, offline: (on) => { offline = on; },
-  updates: () => { tools[0].latest = "0.9.5"; tools[2].latest = "3.5.0"; Object.assign(self, { latest: "0.1.9", update: true }); },
+  updates: () => { tools[0].latest = "0.9.5"; tools[2].latest = "3.5.0"; Object.assign(self, { latest: "0.2.0", update: true }); },
   played: (how) => games.forEach((g) => { if (/opti/.test(g.setup.upscaler)) g.played = how; }),
   game_update: () => games.forEach((g) => { if (g.setup.upscaler !== "none") g.status = "damaged"; }),
 };

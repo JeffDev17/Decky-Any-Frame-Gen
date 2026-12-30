@@ -15,6 +15,11 @@ const shots = process.env.SHOTS;
   const see = (text) => deck.getByText(text).first().waitFor({ timeout: 8000 });
   const press = (name, exact = true) => deck.getByRole("button", { name, exact }).first().click();
   const launch = (id) => page.evaluate((a) => window.demo ? window.demo.answer("/launch/get", [a]) : fetch("/launch/get", { method: "POST", headers: { "X-Preview": "1" }, body: JSON.stringify([a]) }).then((r) => r.json()).then((r) => r.ok), id);
+  /** Right after a touch the switch has its own colours, not the grey Steam gives a touched button. */
+  const solid = async (row) => {
+    const paint = (on) => row.locator(`[aria-pressed="${on}"]`).first().evaluate((n) => { const c = getComputedStyle(n); return [c.backgroundImage, c.backgroundColor, c.color].join(" "); });
+    assert.match(await paint(true), /rgb\(122, 240, 166\).*rgb\(4, 32, 15\)$/); assert.match(await paint(false), /rgb\(20, 35, 27\) rgb\(220, 235, 226\)$/);
+  };
   const step = async (name, fn) => { await fn(); console.log("ok  " + name); };
   await page.goto(process.env.PREVIEW_URL ?? "http://localhost:8088/?view=small");
   await see("Set it up for me");
@@ -40,6 +45,7 @@ const shots = process.env.SHOTS;
     assert.equal(await deck.locator(".afg-plain").getAttribute("data-names"), "true");
     await press("Picture"); await deck.locator(".afg-setting", { hasText: "FPS overlay" }).getByRole("button", { name: "On" }).click();
     await deck.locator(".afg-setting", { hasText: "FPS overlay" }).locator('[aria-pressed="true"]', { hasText: "On" }).waitFor();
+    await solid(deck.locator(".afg-setting", { hasText: "FPS overlay" })); await shot("5-touched");
   });
   await step("MAKO's own panel works inside ours", async () => {
     await press("MAKO"); await deck.locator(".afg-mako").getByRole("tablist").first().waitFor(); await shot("6-mako");
@@ -129,6 +135,9 @@ const shots = process.env.SHOTS;
     await press("Set it up for me"); await see("Play it once with DLSS on. Then this page says whether it worked"); await shot("51-waiting");
     await played("off"); await press("Games"); await press("RV There Yet?", false); await see("The game turned DLSS off again"); await shot("52-off");
     await press("Keep DLSS on"); await see("Done. Open the game and turn DLSS on. It should stay on."); assert.match(await launch("3949040"), /%command% -ExecCmds="r\.NGX\.DLSS\.Enable 1,/); await shot("56-keep");
+    const keep = deck.locator(".afg-setting", { hasText: "Keep DLSS on" }), flip = async (to, there) => { await keep.getByRole("button", { name: to, exact: true }).click(); for (let i = 0; i < 40 && /ExecCmds/.test(await launch("3949040")) !== there; i++) await page.waitForTimeout(150); assert.equal(/ExecCmds/.test(await launch("3949040")), there); await see("All set. You can open the game."); await solid(keep); };
+    await press("OptiScaler"); await flip("Off", false);
+    await flip("On", true); await shot("58-keep-setting"); await press("This game");
     await played("off"); await press("Games"); await press("RV There Yet?", false); await see("The game turned DLSS off again");
     await press("Reset the game's own options"); await see("Done. Open the game and turn it on again."); await see("Put my own options back"); await shot("53-reset");
     await played("missing"); await press("Games"); await press("RV There Yet?", false); await see("The game started without OptiScaler"); await shot("54-missing");
@@ -142,7 +151,7 @@ const shots = process.env.SHOTS;
     await lab.locator("#played").selectOption("off"); await press("Change game", false); await press("RV There Yet?", false); await see("The game turned DLSS off again"); await shot("57-off-small");
   });
   await step("the plugin updates itself through Decky", async () => {
-    await press("This game"); await see("Any Frame Gen 0.1.9 is out. You have 0.1.8"); await shot("40-update");
+    await press("This game"); await see("Any Frame Gen 0.2.0 is out. You have 0.1.8"); await shot("40-update");
     await deck.getByRole("button", { name: /^Update/ }).click(); await see(/Downloading/); await shot("41-update-download");
     await see("Update Any Frame Gen"); await shot("42-decky-asks"); await deck.getByRole("dialog").getByRole("button", { name: "Update", exact: true }).click();
   });

@@ -169,7 +169,7 @@ def serve(port, real):
         if what == "open":
             deck.processes.open = {value} if value else set()
         elif what == "updates" and not real:
-            hub.versions.update({"optiscaler/OptiScaler": "0.9.5", "lonewolf0622/HelixSR": "3.5.0", PLUGIN: "0.1.9"})
+            hub.versions.update({"optiscaler/OptiScaler": "0.9.5", "lonewolf0622/HelixSR": "3.5.0", PLUGIN: "0.2.0"})
         elif what == "played":
             play(value)
         elif what == "offline" and not real:

@@ -13,6 +13,8 @@ body{margin:0;overflow-x:hidden;background:#1b1f24;color:#dcdedf;font:14px/1.4 "
 .s-title{font-size:16px;font-weight:700;padding:0 12px 10px;box-sizing:border-box}
 .DialogButton{font:inherit;border:0;border-radius:2px;background:#3d4450;color:#fff;padding:10px 16px;width:100%;cursor:pointer}
 .DialogButton:disabled{opacity:.5;cursor:default}
+/* Steam's grey for a touched button, stronger than any plain rule, as on a Deck. */
+#deck button.DialogButton:enabled:hover,#deck button.DialogButton:enabled:active,#deck button.DialogButton:enabled:focus{background:#464d58;color:#fff}
 .s-section{padding:8px 16px}.s-section>h3{font-size:12px;text-transform:uppercase;margin:4px 0}.s-row{padding:4px 0}
 .s-field{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.s-field>span:first-child{flex:1;min-width:0}.s-desc{font-size:12px;color:#8b929a;width:100%}
 .s-field input[type=range]{width:100%}
