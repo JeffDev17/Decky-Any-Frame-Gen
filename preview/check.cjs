@@ -177,7 +177,7 @@ const shots = process.env.SHOTS;
     await lab.locator("#open").selectOption(""); await lab.getByRole("button", { name: "Small panel" }).click(); await press("This game"); await see(/DLSS option is reversed/); await shot("67-reversed-small");
   });
   await step("the plugin updates itself through Decky", async () => {
-    await press("This game"); await see("Any Frame Gen 0.2.0 is out. You have 0.1.10"); await shot("40-update");
+    await press("This game"); await see("Any Frame Gen 0.2.0 is out. You have 0.1.11"); await shot("40-update");
     await deck.getByRole("button", { name: /^Update/ }).click(); await see(/Downloading/); await shot("41-update-download");
     await see("Update Any Frame Gen"); await shot("42-decky-asks"); await deck.getByRole("dialog").getByRole("button", { name: "Update", exact: true }).click();
   });
