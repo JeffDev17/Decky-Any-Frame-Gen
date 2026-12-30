@@ -250,6 +250,11 @@ class KnownSetups(DeckCase):
         self.assertTrue(shown())
         self.ok(tools.SetNotices(self.app)(False))
         self.assertFalse(shown())
+        button = lambda: self.ok(tools.ListTools(self.app)())["menu_button"]  # noqa: E731
+        self.assertEqual("", button())
+        self.ok(tools.SetMenuButton(self.app)("R4"))
+        self.assertEqual(("R4", False), (button(), shown()), "each choice is kept on its own")
+        self.fails(tools.SetMenuButton(self.app)("A"), "bad_choice")
 
     def test_file_name_comes_from_the_base_or_the_program(self):
         quiet = self.add_game("1", "A Quiet Place: The Road Ahead", files={"game.exe": "x", "nvngx_dlss.dll": ""})

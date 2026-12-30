@@ -1,7 +1,7 @@
 // One shared state for the small panel and the full screen, and everything the person can do.
 import { useEffect, useReducer } from "react";
 import { addEventListener, removeEventListener } from "@decky/api";
-import { launchNews, sameSetup, type News, type Told } from "./model";
+import { launchNews, sameSetup, toolsOf, type News, type Told } from "./model";
 import * as backend from "./backend";
 import type { GameDetail, GameRow, Keep, Kind, Others, PluginInfo, Setup, Source, Tool } from "./backend";
 import * as steam from "./steam";
@@ -13,7 +13,7 @@ export const state = {
   loaded: false, tools: [] as Tool[], plugin: null as PluginInfo | null, checkedAt: 0, checkError: "", checking: false,
   games: [] as GameRow[], open: "", chosen: "", details: {} as Record<string, GameDetail>,
   drafts: {} as Record<string, Setup>, notices: {} as Record<string, Notice>, busy: null as Busy | null,
-  tab: "game", error: "", others: null as Others | null, looking: false, sources: [] as Source[], shelf: "", notices_on: true,
+  tab: "game", error: "", others: null as Others | null, looking: false, sources: [] as Source[], shelf: "", notices_on: true, menu_button: "",
 };
 const watchers = new Set<() => void>();
 export function set(change: Partial<typeof state>) { Object.assign(state, change); watchers.forEach((w) => w()); }
@@ -51,7 +51,7 @@ export async function refresh() {
     if (!tools.ok || !games.ok) return set({ error: tools.message || games.message, loaded: true });
     const open = games.data.running.find((a) => games.data.games.some((g) => g.appid === a)) ?? "";
     const known = games.data.games.some((g) => g.appid === state.chosen);
-    set({ tools: tools.data.tools, plugin: tools.data.plugin, checkedAt: tools.data.checked_at, checkError: tools.data.check_error, notices_on: tools.data.notices,
+    set({ tools: tools.data.tools, plugin: tools.data.plugin, checkedAt: tools.data.checked_at, checkError: tools.data.check_error, notices_on: tools.data.notices, menu_button: tools.data.menu_button,
       games: games.data.games, sources: games.data.sources });
     set({ open: runningGame() || open, error: "", loaded: true, chosen: known ? state.chosen : "" });
     if (!state.chosen) {
@@ -251,6 +251,18 @@ export async function change(g: GameDetail, tool: string, key: string, value: st
 
 export const setNotices = async (on: boolean) => { set({ notices_on: on }); await backend.setNotices(on); };
 
+/** OptiScaler's own menu, inside the open game. */
+export async function openMenu(g: GameDetail) {
+  hush(g.appid);
+  if (!await steam.pressInsert(true).catch(() => false)) say(g.appid, false, "Steam did not take the key. Press Insert on a keyboard instead.");
+}
+export const setMenuButton = async (button: string) => { set({ menu_button: button }); await backend.setMenuButton(button); };
+/** Only while a game with OptiScaler is open, so the button does nothing extra anywhere else. */
+const watchMenuButton = () => steam.watchBackButton(() => state.menu_button, () => {
+  const open = state.games.find((g) => g.appid === runningGame());
+  if (open && toolsOf(open.setup).includes("optiscaler")) void steam.pressInsert(false).catch(() => undefined);
+});
+
 /** Says on the Deck's screen what a starting game uses and whether it really runs. A game that was already open when the plugin loaded is left alone. */
 function watchLaunches(show: (news: News, appid: string) => void): () => void {
   let last = steam.runningGame(), since = 0, told: Told = {}, looking = false, beat = 0;
@@ -274,13 +286,13 @@ function watchLaunches(show: (news: News, appid: string) => void): () => void {
 
 /** Runs while the plugin is loaded: download progress, notices for starting games, and a quiet look for updates. */
 export function start(show: (news: News, appid: string) => void): () => void {
-  const stop = watchLaunches(show);
+  const stops = [watchLaunches(show), watchMenuButton()];
   const progress = (tool: string, stage: string, done: number, total: number) => {
     if (state.busy) set({ busy: { ...state.busy, tool, stage, done, total } });
   };
   addEventListener("progress", progress);
   void check(false);
-  return () => { stop(); removeEventListener("progress", progress); };
+  return () => { stops.forEach((stop) => stop()); removeEventListener("progress", progress); };
 }
 
 /** While a screen is shown: load, and notice games opening and closing. */

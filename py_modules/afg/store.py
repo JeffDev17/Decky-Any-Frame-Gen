@@ -33,12 +33,20 @@ class Store:
                 out[path.stem] = record
         return out
 
+    def option(self, name: str, default: Any) -> Any:
+        """A choice for the whole plugin."""
+        return files.read_json(self.root / "plugin.json", {}).get(name, default)
+
+    def set_option(self, name: str, value: Any) -> None:
+        path = self.root / "plugin.json"
+        files.write_json(path, dict(files.read_json(path, {}), **{name: value}))
+
     def notices(self) -> bool:
         """Whether a notice shows when a game starts."""
-        return bool(files.read_json(self.root / "plugin.json", {}).get("notices", True))
+        return bool(self.option("notices", True))
 
     def set_notices(self, on: bool) -> None:
-        files.write_json(self.root / "plugin.json", {"notices": bool(on)})
+        self.set_option("notices", bool(on))
 
     def using(self, tool: str) -> List[str]:
         return [a for a, r in self.records().items() if tool in r.get("tools", [])]

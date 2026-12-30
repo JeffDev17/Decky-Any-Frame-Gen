@@ -28,7 +28,7 @@ const games = [
 const sources = [["steam", "Steam", ""], ["emudeck", "EmuDeck", ""], ["recomp", "RecompLauncher", ""], ["heroic", "Heroic", heroic], ["other", "Other", ""]];
 const self = { version: "0.1.9", latest: "", update: false, url: "https://github.com/JeffDev17/Decky-Any-Frame-Gen/releases", size_mb: 28 };
 const theirs: Record<string, string> = { "1716740": "Decky Framegen", "2124490": "Decky Framegen", "2050650": "" }, held: Record<string, string> = {};
-const notices = { on: true };
+const notices = { on: true }, menu = { button: "" };
 const others = { hidden: false, plugin: true };
 const tool = (id: string, name: string, kind: string, about: string, combines: string, size_mb: number, latest: string) => ({ id, name, kind, about, combines, size_mb, latest, installed: false, version: "", notice: "", page: "" });
 const tools = [
@@ -88,7 +88,7 @@ function support(g: (typeof games)[0], tool: string, inside: boolean) {
 }
 const calls: Record<string, (...a: any[]) => any> = {
   list_tools: () => ok({ tools: tools.map((t) => ({ ...t, update: t.installed && t.version !== t.latest, games: games.filter((g) => used(g.setup).includes(t.id)).map(({ appid, name, keep }) => ({ appid, name, keep })) })),
-    plugin: self, notices: notices.on, checked_at: checked, check_error: "" }),
+    plugin: self, notices: notices.on, menu_button: menu.button, checked_at: checked, check_error: "" }),
   list_games: () => ok({ games: games.map((g) => ({ appid: g.appid, name: g.name, source: g.source, detail: g.detail, steam: g.steam, keep: g.keep, setup: g.setup, status: status(g) })), running: open ? [open] : [],
     sources: sources.map(([id, name, text]) => ({ id, name, text, games: games.filter((g) => g.source === id).length })) }),
   async check_updates(force: boolean) { if (force) await wait(500); if (offline) return no("offline", "Could not reach GitHub. Check the internet connection."); checked = Date.now() / 1000; return ok({ checked: true }); },
@@ -116,6 +116,7 @@ const calls: Record<string, (...a: any[]) => any> = {
     await wait(300); g.reset = fix === "options"; g.played = "";
     return ok({});
   },
+  set_menu_button: (button: string) => { menu.button = button; return ok({}); },
   set_notices: (on: boolean) => { notices.on = on; return ok({}); },
   watch_game(id: string) {
     const g = find(id), opti = ({ works: "on", off: "dropped" } as Record<string, string>)[g.played] ?? "off";

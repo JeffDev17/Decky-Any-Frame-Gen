@@ -95,6 +95,10 @@ Its own frame generation goes too; choose MAKO instead. Mods added by hand can't
 4. Open the game and choose DLSS in its graphics settings, or FSR if there is no DLSS. For HelixSR on its own, choose AMD FSR.
 5. Adjust MAKO in its tab while you play. OptiScaler changes show up after the game restarts.
 
+### OptiScaler's own menu
+
+It opens inside the game with the Insert key, which the Deck doesn't have. While the game is open, press **Open OptiScaler's menu** under This game, or choose a back button under OptiScaler > **Menu**. The controller layout stays as it is. Hold the Steam button to use the right trackpad as a mouse in it.
+
 ### If something goes wrong
 
 | Problem | Try |

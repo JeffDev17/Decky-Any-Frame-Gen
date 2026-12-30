@@ -35,7 +35,7 @@ class ListTools(Operation):
             tools=[self._show(t) for t in self.app.tools.values()],
             plugin={"version": self.app.version, "latest": latest, "url": found.get("notes_url") or PLUGIN_PAGE,
                     "size_mb": found.get("size", 0) // 1000000, "update": newer_plugin(latest, self.app.version)},
-            notices=self.app.store.notices(), checked_at=checked.get("at", 0), check_error=checked.get("error", ""))
+            notices=self.app.store.notices(), menu_button=self.app.store.option("menu_button", ""), checked_at=checked.get("at", 0), check_error=checked.get("error", ""))
 
     def _show(self, tool: Tool) -> Dict[str, Any]:
         try:
@@ -55,6 +55,17 @@ class SetNotices(Operation):
 
     def perform(self, on: bool) -> Result:
         self.app.store.set_notices(on)
+        return Result.success()
+
+
+class SetMenuButton(Operation):
+    """The back button that opens OptiScaler's menu in the game, "" for none."""
+    changes_things = True
+
+    def perform(self, button: str) -> Result:
+        if button not in ("", "L4", "R4", "L5", "R5"):
+            raise AfgError("bad_choice", "Unknown button.")
+        self.app.store.set_option("menu_button", button)
         return Result.success()
 
 

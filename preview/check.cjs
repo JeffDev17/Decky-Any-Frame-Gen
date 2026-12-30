@@ -149,9 +149,20 @@ const shots = process.env.SHOTS;
     await played("works"); await press("Games"); await press("The Midnight Walk", false); await see("It works: OptiScaler draws this game's picture"); await shot("55-works");
     await lab.locator("#open").selectOption("2863640"); await neat("Starting with"); await shot("60-notice-start");
     await lab.locator("#played").selectOption("works"); await neat("Up and running"); await see("MAKO 2x"); await shot("61-notice-on");
+    // OptiScaler's menu: from the page, and with a back button, which only counts while the game is open.
+    const keys = async (want) => { for (let i = 0; i < 40 && (await page.evaluate(() => afgLab.keys.length)) < want * 2; i++) await page.waitForTimeout(100); return page.evaluate(() => JSON.stringify(afgLab.keys.splice(0))); };
+    const pad = (upper) => page.evaluate((u) => afgLab.pads.forEach((fn) => { fn([{ ulButtons: 0, ulUpperButtons: u }]); fn([{ ulButtons: 0, ulUpperButtons: u }]); fn([{ ulButtons: 0, ulUpperButtons: 0 }]); }), upper);
+    const insert = "[[73,true],[73,false]]";
+    await press("Open OptiScaler's menu"); assert.equal(await keys(1), insert);
+    await pad(1 << 10); assert.equal(await page.evaluate(() => afgLab.keys.length), 0);
+    await press("OptiScaler"); await press("Menu"); await press("R4"); await deck.locator('[aria-pressed="true"]', { hasText: "R4" }).waitFor(); await shot("61-menu");
+    await pad(1 << 9); assert.equal(await page.evaluate(() => afgLab.keys.length), 0); await pad(1 << 10); assert.equal(await keys(1), insert);
+    await press("This game"); await shot("61-menu-open");
     await lab.locator("#played").selectOption("off"); await deck.getByRole("alert").getByText("The game turned it off").waitFor({ timeout: 9000 }); await neat("Opti stopped"); await shot("62-notice-off");
     await lab.locator("#open").selectOption(""); await lab.locator("#played").selectOption("works"); await press("Tools"); await see("Notice when a game starts"); await shot("63-notice-setting"); await press("This game");
+    await pad(1 << 10); await page.waitForTimeout(300); assert.equal(await page.evaluate(() => afgLab.keys.length), 0);
     await lab.getByRole("button", { name: "Small panel" }).click(); await see("It works: OptiScaler draws this game's picture"); await shot("56-works-small");
+    await press("OptiScaler"); await press("Menu", false); await shot("61-menu-small"); await press("This game");
     await lab.locator("#played").selectOption("off"); await press("Change game", false); await press("The Midnight Walk", false); await see("The game turned DLSS off again"); await shot("57-off-small");
     // A game whose own menu has DLSS reversed: the page says what to choose, and offers nothing that would not help.
     await lab.locator("#played").selectOption("works"); await lab.getByRole("button", { name: "Full screen" }).click(); await press("Games"); await press("RV There Yet?", false);

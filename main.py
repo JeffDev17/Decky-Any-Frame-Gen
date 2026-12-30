@@ -75,6 +75,9 @@ class Plugin:
     async def set_notices(self, on):
         return await self._run(tools.SetNotices, on)
 
+    async def set_menu_button(self, button):
+        return await self._run(tools.SetMenuButton, button)
+
     async def restore_game(self, appid, options):
         return await self._run(games.RestoreGame, appid, options)
 
