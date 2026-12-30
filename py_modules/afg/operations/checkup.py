@@ -61,6 +61,9 @@ def look(app: Any, ctx: GameContext, record: Optional[Dict[str, Any]]) -> Check:
         "OptiScaler is running, but %s is off in the game" % name
     if open_now:                                    # it may still be in its first menu
         return Check(state, text if seen.upscaler else "OptiScaler is running. Turn on %s in the game" % name)
+    if seen.upscaler and not kept and not record["prefs"].get("keep") and app.tools["optiscaler"].can_keep(ctx):
+        return Check(state, text, "keep", "Keep DLSS on",
+                     "Starts the game with an order that its own menu can't undo. Change the graphics first, then play.")
     if options and options.exists() and not kept:
         return Check(state, text, "options", "Reset the game's own options",
                      "Its graphics, sound and mouse options start fresh. A copy is kept. Then turn on only %s." % name)

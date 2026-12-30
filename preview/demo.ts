@@ -25,7 +25,7 @@ const games = [
   added("10000000001", "Zelda 64: Recompiled", "recomp", "Recomp", recomp), added("10000000002", "Sonic Unleashed Recompiled", "recomp", "Recomp", recomp),
   added("3000000004", "Hades", "heroic", "Heroic", { blocked: heroic }), added("3000000005", "Celeste", "other", "Added to Steam")];
 const sources = [["steam", "Steam", ""], ["emudeck", "EmuDeck", ""], ["recomp", "RecompLauncher", ""], ["heroic", "Heroic", heroic], ["other", "Other", ""]];
-const self = { version: "0.1.4", latest: "", update: false, url: "https://github.com/JeffDev17/Decky-Any-Frame-Gen/releases", size_mb: 28 };
+const self = { version: "0.1.5", latest: "", update: false, url: "https://github.com/JeffDev17/Decky-Any-Frame-Gen/releases", size_mb: 28 };
 const theirs: Record<string, string> = { "1716740": "Decky Framegen", "2124490": "Decky Framegen", "2050650": "" }, held: Record<string, string> = {};
 const notices = { on: true };
 const others = { hidden: false, plugin: true };
@@ -43,8 +43,10 @@ const controls = [
   control("sharpness", "Picture", "Sharpness level", "Used when Sharpness is Custom.", [["0.0", "None"], ["auto", "Low"], ["0.5", "Medium"], ["0.8", "High"]], "auto"),
   control("fps", "Picture", "FPS overlay", "OptiScaler's own counter, to check that it is running.", onOff),
   control("proxy", "Loading", "Load as", "Automatic picks what this game loads. Change it only if you know which one it needs.", [["", "Automatic"], ["dxgi", "dxgi"], ["winmm", "winmm"], ["version", "version"]]),
+  control("keep", "Loading", "Keep DLSS on", "For Unreal Engine games that turn DLSS off when you change their graphics options.", [["", "Off"], ["on", "On"]]),
   control("log", "Loading", "Log file", "Lets this plugin tell whether it worked after you play.", onOff, "true")];
 
+const keepArg = ' -ExecCmds="r.NGX.DLSS.Enable 1,r.TemporalAA.Upscaler 1,r.AntiAliasingMethod 4"';
 let open = "", offline = false, checked = Date.now() / 1000;
 const managed = "WINEDLLOVERRIDES=dxgi=n,b SteamDeck=0 %command%";
 const launch: Record<string, string> = { "3000000001": 'vblank_mode=0 %command% -b -e "/roms/gc/Sunshine.iso"', "3000000002": 'vblank_mode=0 %command% -b -e "/roms/gc/Prime.iso"', "3000000003": '-batch -fullscreen "/roms/ps2/SotC.iso"', "1716740": managed, "2124490": managed }, events: unknown[][] = [];
@@ -59,7 +61,7 @@ function check(g: (typeof games)[0]) {
   if (!/opti/.test(g.setup.upscaler)) return line("", "");
   if (g.played === "works") return line("working", "It works: OptiScaler draws this game's picture");
   if (g.played === "missing") return line("missing", "The game started without OptiScaler", "way", "Load it another way", `Puts it in as ${ways[(g.way + 1) % 3]}.dll, which this game may load instead.`);
-  if (g.played === "off") return line("off", "The game turned DLSS off again", ...(g.reset ? back : g.engine ? ["options", "Reset the game's own options", "Its graphics, sound and mouse options start fresh. A copy is kept. Then turn on only DLSS."] : []));
+  if (g.played === "off") return line("off", "The game turned DLSS off again", ...(!g.reset && !g.values.keep && g.engine === "Unreal Engine" ? ["keep", "Keep DLSS on", "Starts the game with an order that its own menu can't undo. Change the graphics first, then play."] : g.reset ? back : g.engine ? ["options", "Reset the game's own options", "Its graphics, sound and mouse options start fresh. A copy is kept. Then turn on only DLSS."] : []));
   return line("waiting", "Play it once with DLSS on. Then this page says whether it worked", ...back);
 }
 const versions = (g: (typeof games)[0]) => { g.versions = Object.fromEntries(used(g.setup).map((t) => [t, tools.find((x) => x.id === t)!.version])); };
@@ -103,11 +105,12 @@ const calls: Record<string, (...a: any[]) => any> = {
     const parts = [/opti/.test(upscaler) && `WINEDLLOVERRIDES="${g.values.proxy || ways[g.way]}=n,b"`, framegen === "mako" && "~/.local/bin/mako-run"].filter(Boolean);
     if (g.keep === "own") return ok({});
     if (g.source !== "steam") { const had = (launch[id] ?? "").replace(/\S*mako-run /, ""), full = had.includes("%command%") ? had : `%command% ${had}`.trim(); return ok({ launch_options: parts.length ? full.replace("%command%", "/home/deck/.local/bin/mako-run %command%") : had }); }
-    return ok({ launch_options: parts.length ? [...parts, "%command%"].join(" ") + (id in held ? " -nointro" : "") : "" });
+    return ok({ launch_options: parts.length ? [...parts, "%command%"].join(" ") + (g.values.keep ? keepArg : "") + (id in held ? " -nointro" : "") : "" });
   },
   async fix_game(id: string, fix: string) {
     const g = find(id);
     if (fix === "way") { g.way = (g.way + 1) % 3; return calls.apply_setup(id, g.setup.upscaler, g.setup.framegen); }
+    if (fix === "keep") { g.values.keep = "on"; return calls.apply_setup(id, g.setup.upscaler, g.setup.framegen); }
     await wait(300); g.reset = fix === "options"; g.played = "";
     return ok({});
   },
@@ -150,7 +153,7 @@ function makoCall(name: string, args: any[]) {
 const lab: Record<string, (value: any) => void> = {
   uninstall: () => { others.plugin = false; },
   open: (id) => { open = id; }, offline: (on) => { offline = on; },
-  updates: () => { tools[0].latest = "0.9.5"; tools[2].latest = "3.5.0"; Object.assign(self, { latest: "0.1.5", update: true }); },
+  updates: () => { tools[0].latest = "0.9.5"; tools[2].latest = "3.5.0"; Object.assign(self, { latest: "0.1.6", update: true }); },
   played: (how) => games.forEach((g) => { if (/opti/.test(g.setup.upscaler)) g.played = how; }),
   game_update: () => games.forEach((g) => { if (g.setup.upscaler !== "none") g.status = "damaged"; }),
 };

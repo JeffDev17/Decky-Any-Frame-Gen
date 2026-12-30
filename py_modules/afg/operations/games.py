@@ -299,7 +299,10 @@ class FixGame(ApplySetup):
         if not record:
             raise AfgError("bad_choice", "This game has no setup.")
         if fix == "way":
-            return self._other_way(appid, record, options)
+            tried = [t for t in self.app.store.prefs(appid)["values"].get("tried", "").split(",") if t]
+            return self._again(appid, record, options, "tried", ",".join(dict.fromkeys([*tried, record["prefs"].get("proxy", "")])))
+        if fix == "keep":
+            return self._again(appid, record, options, "keep", "on")
         own = self.app.library.steam.own_options(appid)
         if own is None or fix not in ("options", "back"):
             raise AfgError("no_file", "The game's own options were not found.")
@@ -313,10 +316,10 @@ class FixGame(ApplySetup):
         self._forget_last_play(game, record)
         return Result.success()
 
-    def _other_way(self, appid: str, record: Dict[str, Any], options: str) -> Result:
+    def _again(self, appid: str, record: Dict[str, Any], options: str, key: str, value: str) -> Result:
+        """The same setup once more, with one choice changed."""
         before, prefs = self.app.store.prefs(appid), self.app.store.prefs(appid)
-        tried = [t for t in prefs["values"].get("tried", "").split(",") if t]
-        prefs["values"]["tried"] = ",".join(dict.fromkeys([*tried, record["prefs"].get("proxy", "")]))
+        prefs["values"][key] = value
         self.app.store.save_prefs(appid, prefs)
         try:
             result = super().perform(appid, record["setup"][UPSCALER], record["setup"][FRAMEGEN], options)
@@ -349,6 +352,7 @@ class RestoreGame(GameOperation):
         prefs = self.app.store.prefs(appid)
         prefs["ini"].update(changes.tuned(record))
         prefs["values"].pop("tried", None)
+        prefs["values"].pop("keep", None)
         self.app.store.save_prefs(appid, prefs)
         clean = launch_options.remove(options, Added.from_dict(record.get("launch")))
         left = changes.restore(self.app.store, appid, record)

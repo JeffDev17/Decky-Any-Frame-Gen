@@ -1,6 +1,6 @@
 {
   "name": "any-frame-gen",
-  "version": "0.1.4",
+  "version": "0.1.5",
   "description": "Frame generation and upscaling tools for the Steam Deck in one Decky plugin",
   "type": "module",
   "license": "GPL-3.0-or-later",

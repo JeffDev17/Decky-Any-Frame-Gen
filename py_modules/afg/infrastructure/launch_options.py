@@ -93,6 +93,10 @@ def _overridden(value: str) -> List[str]:
     return names
 
 
+def _has(text: str, arg: str) -> bool:
+    return bool(re.search(r"(?<!\S)%s(?!\S)" % re.escape(arg), text))
+
+
 def _squeeze(text: str) -> str:
     return text.strip()
 
@@ -123,7 +127,7 @@ def add(options: str, needs: Needs) -> Tuple[str, Added]:
             text = 'WINEDLLOVERRIDES="%s" %s' % (ours, text)
         added.dlls = missing
     for arg in needs.args:
-        if arg not in text.split(COMMAND, 1)[1].split():
+        if not _has(text.split(COMMAND, 1)[1], arg):
             text = "%s %s" % (text.rstrip(), arg)
             added.args.append(arg)
     return text, added
@@ -157,4 +161,4 @@ def present(options: str, added: Added) -> bool:
     found = _OVERRIDES.search(options)
     names = _overridden(found.group(1).strip("\"'")) if found else []
     return all(d.lower() in names for d in added.dlls) and \
-        (not added.wrapper or added.wrapper in options) and all(a in options.split() for a in added.args)
+        (not added.wrapper or added.wrapper in options) and all(_has(options, a) for a in added.args)

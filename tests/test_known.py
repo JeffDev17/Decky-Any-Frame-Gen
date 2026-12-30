@@ -9,6 +9,7 @@ from afg.infrastructure import launch_options, optiscaler_log, pe
 from afg.infrastructure.launch_options import Added, Needs
 from afg.known import KnownGames, key
 from afg.operations import games, tools
+from afg.tools.optiscaler import KEEP
 
 EXE = "Ride/Binaries/Win64/Ride-Win64-Shipping.exe"
 WIN = "Ride/Binaries/Win64/"
@@ -133,7 +134,7 @@ class KnownSetups(DeckCase):
         self.ok(self.apply("3949040", "optiscaler"))
         self.play(folder, log(("10:00:00", "Creating new xess upscaler"), ("10:00:04", "releasing feature with id 1"), ("10:20:00", "bye")))
         check = self.show("3949040")["check"]
-        self.assertEqual(("off", "options"), (check["state"], check["fix"]))
+        self.assertEqual(("off", "keep"), (check["state"], check["fix"]))
         self.processes.open = {"3949040"}
         self.assertEqual(("off", ""), (self.show("3949040")["check"]["state"], self.show("3949040")["check"]["fix"]))
         self.fails(games.FixGame(self.app)("3949040", "options", ""), "running")
@@ -146,6 +147,24 @@ class KnownSetups(DeckCase):
         self.ok(games.FixGame(self.app)("3949040", "back", ""))
         self.assertEqual("mine", own.read_text())
         self.fails(games.FixGame(self.app)("3949040", "back", ""), "no_file")
+
+    def test_keeps_dlss_on_when_the_game_turns_it_off(self):
+        folder, own = self.rv(), self.options_file()
+        before = self.snapshot(folder)
+        options = self.ok(self.apply("3949040", "optiscaler"))["launch_options"]
+        off = log(("10:00:00", "Creating new xess upscaler"), ("10:00:04", "releasing feature with id 1"), ("10:20:00", "bye"))
+        self.play(folder, off)
+        self.assertEqual("keep", self.show("3949040")["check"]["fix"])
+        options = self.ok(games.FixGame(self.app)("3949040", "keep", options))["launch_options"]
+        self.assertEqual(1, options.count(KEEP))
+        shown = self.ok(games.ShowGame(self.app)("3949040", options))
+        self.assertEqual(("active", "waiting"), (shown["status"], shown["check"]["state"]))
+        self.play(folder, off)                      # not enough: the next step is offered
+        self.assertEqual("options", self.show("3949040")["check"]["fix"])
+        self.assertEqual("mine", own.read_text())
+        self.assertEqual("", self.ok(games.RestoreGame(self.app)("3949040", options))["launch_options"])
+        self.assertEqual(before, self.snapshot(folder))
+        self.assertEqual("", self.app.store.prefs("3949040")["values"].get("keep", ""))
 
     def test_never_loaded_tries_the_next_name_until_none_is_left(self):
         folder = self.rv()

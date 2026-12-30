@@ -139,7 +139,7 @@ export const fix = (g: GameDetail) => working("Changing", "", async () => {
     const after = answer.data.launch_options;
     if (after !== undefined && after !== before) await writeLaunchOptions(g.appid, after);
     if (!answer.ok) return say(g.appid, false, answer.message);
-    say(g.appid, true, what === "back" ? "Your own options are back." : found === "missing" ? "Changed. Open the game to see if it loads now." : "Done. Open the game and turn it on again.");
+    say(g.appid, true, what === "back" ? "Your own options are back." : what === "keep" ? "Done. Open the game and turn DLSS on. It should stay on." : found === "missing" ? "Changed. Open the game to see if it loads now." : "Done. Open the game and turn it on again.");
   } catch (e) {
     say(g.appid, false, words(e));
   }

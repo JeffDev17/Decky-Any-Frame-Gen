@@ -16,6 +16,9 @@ PROXIES = ("dxgi", "winmm", "version", "dbghelp", "wininet", "winhttp")
 INI = "OptiScaler.ini"
 NOT_NEEDED = (".sh", ".bat", ".txt")
 LOG = "OptiScaler.log"
+# Typed into the game's console as it starts. That outranks what an Unreal game's own menu sets later: NVIDIA's plugin
+# switches DLSS with a lower rank, and quality presets rank lower still.
+KEEP = '-ExecCmds="r.NGX.DLSS.Enable 1,r.TemporalAA.Upscaler 1,r.AntiAliasingMethod 4"'
 PATCHER, PATCHER_REPO = "OptiPatcher.asi", "optiscaler/OptiPatcher"
 logger = logging.getLogger("afg")
 
@@ -44,6 +47,8 @@ class OptiScaler(DownloadedTool):
                 ON_OFF, "auto", ("Menu", "ShowFps"), "Picture"),
         Setting("proxy", "Load as", "Automatic picks what this game loads. Change it only if you know which one it needs.",
                 [("", "Automatic")] + [(p, p) for p in PROXIES], "", None, "Loading"),
+        Setting("keep", "Keep DLSS on", "For Unreal Engine games that turn DLSS off when you change their graphics options.",
+                [("", "Off"), ("on", "On")], "", None, "Loading"),
         Setting("log", "Log file", "Lets this plugin tell whether it worked after you play.",
                 ON_OFF, "true", ("Log", "LogToFile"), "Loading"),
     )
@@ -78,6 +83,10 @@ class OptiScaler(DownloadedTool):
         failed = ctx.prefs.get("tried", "").split(",")
         free = [p for p in dict.fromkeys(order) if p in PROXIES and not ctx.has_foreign(p + ".dll")]
         return [p for p in free if p not in failed or p == chosen]
+
+    @staticmethod
+    def can_keep(ctx: GameContext) -> bool:
+        return ctx.contents.engine == "Unreal Engine" and "DLSS" in (ctx.known.inputs or ["DLSS"])
 
     def _proxy(self, ctx: GameContext) -> str:
         return next(iter(self.ways(ctx)), "")
@@ -125,6 +134,9 @@ class OptiScaler(DownloadedTool):
         plan.ini += [("Log", "LogToFile", "true"), ("Log", "LogLevel", "2")]
         plan.needs.args += [ctx.known.args] if ctx.known.args else []
         plan.prefs["proxy"] = proxy
+        if ctx.prefs.get("keep") and self.can_keep(ctx):
+            plan.needs.args.append(KEEP)
+            plan.prefs["keep"] = "on"
         plan.prefs["patcher"] = self.patched() if ctx.known.patch else ""
         if plan.prefs["patcher"]:
             plan.files.append(FileChange(self._patcher, ctx.path("plugins/" + PATCHER)))
