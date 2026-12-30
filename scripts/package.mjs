@@ -26,7 +26,8 @@ const theirs = JSON.parse(readFileSync(`${mako}/package.json`, "utf8"));
 // Named "bundled_renderer" in ours: Decky would download a "remote_binary" again, MAKO reads both.
 const renderer = theirs.bundled_renderer ?? (theirs.remote_binary?.length === 1 ? theirs.remote_binary[0] : null);
 if (!renderer) throw new Error("MAKO's package.json no longer describes its renderer the way we expect");
-const { name, version, description, license, author, repository } = JSON.parse(readFileSync("package.json", "utf8"));
-writeFileSync(`${stage}/package.json`, JSON.stringify({ name, version, description, license, author, repository, bundled_renderer: renderer }, null, 2));
+// Decky reads "type": without "module" it loads the screen the old way and stops at the first `export`.
+const { name, version, description, type, license, author, repository } = JSON.parse(readFileSync("package.json", "utf8"));
+writeFileSync(`${stage}/package.json`, JSON.stringify({ name, version, description, type, license, author, repository, bundled_renderer: renderer }, null, 2));
 run("python3", "-c", "import shutil; shutil.make_archive('out/any-frame-gen', 'zip', 'out', 'any-frame-gen')");
 console.log("out/any-frame-gen.zip");

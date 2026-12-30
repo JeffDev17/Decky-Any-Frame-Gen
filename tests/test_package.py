@@ -40,6 +40,15 @@ def start():
 
 @unittest.skipUnless(STAGE.is_dir(), "no package built")
 class Package(unittest.TestCase):
+    def test_decky_loads_the_screen_as_a_module(self):
+        # Decky picks how to load dist/index.js from "type" in package.json, and the backend from "api_version".
+        package, plugin = (json.loads((STAGE / f).read_text()) for f in ("package.json", "plugin.json"))
+        self.assertIn("export {", (STAGE / "dist/index.js").read_text())
+        self.assertEqual("module", package.get("type"))
+        self.assertGreaterEqual(plugin["api_version"], 1)
+        self.assertTrue(package["version"] and plugin["name"] and plugin["author"])
+        self.assertIsInstance(plugin["flags"], list)
+
     def test_starts_and_installs_mako(self):
         with tempfile.TemporaryDirectory() as home:
             done = subprocess.run([sys.executable, __file__, "start", home], stdout=subprocess.PIPE, stderr=subprocess.PIPE,
