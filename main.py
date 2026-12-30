@@ -10,7 +10,7 @@ import decky
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "py_modules"))
 
 from afg.app import App, Paths  # noqa: E402
-from afg.operations import games, others, report, tools  # noqa: E402
+from afg.operations import games, others, tools  # noqa: E402
 from afg.tools.mako.host import MakoHost  # noqa: E402
 
 PLUGIN_DIR = Path(decky.DECKY_PLUGIN_DIR)
@@ -70,11 +70,7 @@ class Plugin:
         return await self._run(games.FixGame, appid, fix, options)
 
     async def watch_game(self, appid, since):
-        await asyncio.to_thread(report.note_options, self.app, appid, since)
         return await self._run(games.WatchGame, appid, since)
-
-    async def make_report(self, appid, options):
-        return await self._run(report.MakeReport, appid, options)
 
     async def set_notices(self, on):
         return await self._run(tools.SetNotices, on)
@@ -111,7 +107,6 @@ class Plugin:
             decky.logger.exception("MAKO could not start")
 
     async def _unload(self):
-        await asyncio.to_thread(self.app.share.close)
         await self.mako.stop()
 
     async def _uninstall(self):

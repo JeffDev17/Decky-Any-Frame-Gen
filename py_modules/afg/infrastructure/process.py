@@ -51,20 +51,6 @@ class Processes:
                     found.add(str(number))
         return found
 
-    def commands(self, appid: str) -> List[str]:
-        """How the programs of an open Steam game were started. Only Windows programs: the rest is Steam's own."""
-        found = []
-        for path in sorted(self.proc.glob("[0-9]*/cmdline")):
-            try:
-                if ("SteamAppId=%s" % appid).encode() not in (path.parent / "environ").read_bytes().split(b"\0"):
-                    continue
-                words = [w.decode("utf-8", "replace") for w in path.read_bytes().split(b"\0") if w]
-            except OSError:
-                continue
-            if words and ".exe" in words[0].lower():
-                found.append(" | ".join(words))
-        return found
-
     def is_open(self, program: str) -> bool:
         """Whether a program is running, by the start of its name (Linux keeps 15 letters)."""
         for path in self.proc.glob("[0-9]*/comm"):

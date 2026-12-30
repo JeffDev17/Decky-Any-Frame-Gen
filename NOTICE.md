@@ -9,6 +9,5 @@
 | [OptiPatcher](https://github.com/optiscaler/OptiPatcher) | MIT | Not included. Downloaded from its releases for the games it has a fix for. The names of those games' programs are in `known_games.json`. |
 | [OptiScaler wiki](https://github.com/optiscaler/OptiScaler/wiki/Compatibility-List) | Written by its community | Facts from its list of games (name, upscalers, file name, launch argument) are in `known_games.json`, with links to its pages. |
 | [HelixSR](https://github.com/lonewolf0622/HelixSR), lonewolf0622 | HelixSR Freeware License | Not included. Downloaded from its releases when you install it. |
-| [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator), Copyright (c) 2009 Kazuhiko Arase | MIT | Included in the screens. Draws the QR code of a report. Its licence text is in `licenses/qrcode-generator.txt` of the package. |
 
 This plugin was inspired by [Multi-Frame Gen](https://github.com/MWGIH/DeckyMultiFrameGen). It is not affiliated with any of these projects, Valve, AMD, Intel or NVIDIA.

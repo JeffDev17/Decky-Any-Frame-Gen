@@ -128,8 +128,6 @@ const shots = process.env.SHOTS;
     };
     await press("Set it up for me"); await see("Play it once with DLSS on. Then this page says whether it worked"); await shot("51-waiting");
     await played("off"); await press("Games"); await press("RV There Yet?", false); await see("The game turned DLSS off again"); await shot("52-off");
-    await press("Get a report"); await deck.getByRole("img", { name: "QR code" }).waitFor();
-    assert.ok(await deck.getByRole("img", { name: "QR code" }).evaluate((n) => { const q = n.getBoundingClientRect(), b = n.closest(".afg-body").getBoundingClientRect(); return q.top >= b.top - 1 && q.bottom <= b.bottom + 1; }), "the QR code is not all on screen"); await see(/^http:\/\/[\d.]+:\d+\/[0-9a-f]{8}$/); await shot("57-report"); await press("Close the report");
     await press("Keep DLSS on"); await see("Done. Open the game and turn DLSS on. It should stay on."); assert.match(await launch("3949040"), /%command% -ExecCmds="r\.NGX\.DLSS\.Enable 1,/); await shot("56-keep");
     await played("off"); await press("Games"); await press("RV There Yet?", false); await see("The game turned DLSS off again");
     await press("Reset the game's own options"); await see("Done. Open the game and turn it on again."); await see("Put my own options back"); await shot("53-reset");
@@ -144,7 +142,7 @@ const shots = process.env.SHOTS;
     await lab.locator("#played").selectOption("off"); await press("Change game", false); await press("RV There Yet?", false); await see("The game turned DLSS off again"); await shot("57-off-small");
   });
   await step("the plugin updates itself through Decky", async () => {
-    await press("This game"); await see("Any Frame Gen 0.1.8 is out. You have 0.1.7"); await shot("40-update");
+    await press("This game"); await see("Any Frame Gen 0.1.9 is out. You have 0.1.8"); await shot("40-update");
     await deck.getByRole("button", { name: /^Update/ }).click(); await see(/Downloading/); await shot("41-update-download");
     await see("Update Any Frame Gen"); await shot("42-decky-asks"); await deck.getByRole("dialog").getByRole("button", { name: "Update", exact: true }).click();
   });
