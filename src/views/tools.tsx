@@ -1,10 +1,9 @@
 import { ConfirmModal, Focusable, Navigation, showModal } from "@decky/ui";
 import { useMemo, useState } from "react";
 import mako from "upstream:mako";
-import type { GameDetail, Setting, Tool } from "../backend";
+import type { Setting, Tool } from "../backend";
 import { ago, choiceWith, iconOf, sourceLine, toolHere, toolsOf, versionLine } from "../model";
-import { change, check, draft, draftOf, game, install, openMenu, remove, set, setMenuButton, setNotices, updateAll, updatePlugin, useApp } from "../state";
-import { BACK_BUTTONS } from "../steam";
+import { change, check, draft, draftOf, game, install, remove, set, setNotices, updateAll, updatePlugin, useApp } from "../state";
 import { Button, Icon, Note, Progress, Row, TabRow } from "../ui/parts";
 import { Nothing } from "./game";
 import { OthersList } from "./others";
@@ -57,18 +56,12 @@ function Notices() {
 }
 
 /** OptiScaler's menu inside the game asks for a key the Deck doesn't have. */
-function InGameMenu({ g, open }: { g: GameDetail; open: boolean }) {
-  const on = useApp().menu_button;
-  return (
-    <div className="afg-card afg-col">
-      <div><b>Menu inside the game</b><br /><span className="afg-dim">It opens with the Insert key, which the Deck doesn't have. Choose a back button to do it, in every game with OptiScaler. Inside, hold the Steam button to use the right trackpad as a mouse.</span></div>
-      <Focusable className="afg-segs" flow-children="horizontal">
-        {["", ...BACK_BUTTONS].map((b) => <Button key={b} look="seg" pressed={b === on} onClick={() => void setMenuButton(b)}>{b || "None"}</Button>)}
-      </Focusable>
-      {open && <Button look="go" onClick={() => void openMenu(g)}>Open it now</Button>}
-    </div>
-  );
-}
+const MenuHelp = () => (
+  <div className="afg-note afg-bad">
+    <b>To open OptiScaler's menu in the game, put the Insert key on a button</b><br />
+    With the game open, press the Steam button &gt; Controller settings &gt; Edit layout. Turn on "Enable back grip buttons", pick the button you prefer and give it the keyboard key Insert.
+  </div>
+);
 
 /** Emulators, recomps and other stores on this Deck. */
 function Launchers() {
@@ -170,19 +163,19 @@ export function ToolPage({ id }: { id: string }) {
   const [group, setGroup] = useState("");
   if (!t || !g) return <Nothing />;
   if (id === "mako") return <><UseHere t={t} /><MakoPanel /></>;
-  const all = g.settings[id] ?? [], groups = [...new Set(all.map((x) => x.group)), ...(id === "optiscaler" && toolsOf(g.setup).includes(id) ? ["Menu"] : [])], active = groups.includes(group) ? group : groups[0];
+  const all = g.settings[id] ?? [], groups = [...new Set(all.map((x) => x.group))], active = groups.includes(group) ? group : groups[0];
   const items = groups.map((name) => ({ id: name, name, icon: name }));
   const open = s.open === g.appid && toolsOf(g.setup).includes(id);
   return (
     <div className="afg-col" style={{ gap: 10 }}>
       <UseHere t={t} />
+      {id === "optiscaler" && toolsOf(g.setup).includes(id) && <MenuHelp />}
       {items.length > 1 && <TabRow plain items={items} active={active} onPick={setGroup} />}
-      {open && active !== "Menu" && <Row line={{ sign: "wait", text: "Changes show up after the game restarts" }} />}
+      {open && <Row line={{ sign: "wait", text: "Changes show up after the game restarts" }} />}
       {s.busy && <Progress busy={s.busy} />}
       {!s.busy && s.notices[g.appid] && <Note notice={s.notices[g.appid]} />}
       {!s.busy && g.status === "pending" && toolsOf(g.setup).includes(id) && <Note notice={{ good: false, text: "A change is waiting. Apply it again under This game." }} />}
       {all.filter((x) => x.group === active).map((x) => <Control key={x.key} x={x} disabled={!!s.busy} onPick={(v) => void change(g, id, x.key, v)} />)}
-      {id === "optiscaler" && toolsOf(g.setup).includes(id) && active === "Menu" && <InGameMenu g={g} open={open} />}
       {!all.length && <div className="afg-card">HelixSR has nothing to set here. Pick how it runs under This game: inside OptiScaler, or on its own in games with FSR 3.1.</div>}
     </div>
   );

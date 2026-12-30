@@ -97,7 +97,11 @@ Its own frame generation goes too; choose MAKO instead. Mods added by hand can't
 
 ### OptiScaler's own menu
 
-It opens inside the game with the Insert key, which the Deck doesn't have. While the game is open, press **Open OptiScaler's menu** under This game, or choose a back button under OptiScaler > **Menu**. The controller layout stays as it is. Hold the Steam button to use the right trackpad as a mouse in it.
+It opens inside the game with the Insert key, which the Deck doesn't have. To put it on a button:
+
+1. With the game open, press the Steam button and go to **Controller settings** > **Edit layout**.
+2. Turn on **Enable back grip buttons**.
+3. Pick the button you prefer and give it the keyboard key **Insert**.
 
 ### If something goes wrong
 

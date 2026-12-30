@@ -20,7 +20,6 @@ const ICONS: Record<string, string> = {
   optiscaler: "M14 4h6v6 M20 4l-7 7 M10 20H4v-6 M4 20l7-7",
   helixsr: "M7 3c0 6 10 6 10 12v6 M17 3c0 6-10 6-10 12v6 M8.5 6h7 M8.5 18h7",
   none: "M5 5h14v14H5z", expand: "M9 4H4v5 M4 4l6 6 M15 20h5v-5 M20 20l-6-6",
-  Menu: "M4 5h16v14H4z M8 10h8 M8 14h5",
   Upscaler: "M4 20V9h11v11z M9 4h11v11", Picture: RING + " M12 3v18 M12 7h6 M12 12h9 M12 17h6", Loading: "M5 4l14 8-14 8z",
   left: "M15 5l-7 7 7 7", right: "M9 5l7 7-7 7", refresh: "M20 11a8 8 0 1 0-2 6 M20 5v6h-6",
 };

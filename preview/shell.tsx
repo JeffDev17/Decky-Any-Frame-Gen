@@ -14,7 +14,7 @@ const post = async (path: string, args: unknown[]) => {
 };
 
 // ------------------------------------------------------------------ Steam
-const lab = { open: "", view: new URLSearchParams(location.search).get("view") ?? "small", plugin: null as any, routes: {} as Record<string, any>, modals: [] as any[], toasts: [] as any[], keys: [] as any[], pads: new Set<any>() };
+const lab = { open: "", view: new URLSearchParams(location.search).get("view") ?? "small", plugin: null as any, routes: {} as Record<string, any>, modals: [] as any[], toasts: [] as any[] };
 const redraws = new Set<() => void>();
 const redraw = () => redraws.forEach((f) => f());
 const useRedraw = () => { const [, f] = React.useReducer((n: number) => n + 1, 0); React.useEffect(() => { redraws.add(f); return () => { redraws.delete(f); }; }, []); };
@@ -23,11 +23,7 @@ w.SteamClient = { Apps: {
   RegisterForAppDetails(id: number, fn: any) { void post("/launch/get", [String(id)]).then((o) => fn(id > 2 ** 31 ? { strShortcutLaunchOptions: o } : { strLaunchOptions: o })); return { unregister() {} }; },
   SetAppLaunchOptions(id: number, options: string) { if (id < 2 ** 31) void post("/launch/set", [String(id), options]); },
   SetShortcutLaunchOptions(id: number, options: string) { if (id > 2 ** 31) void post("/launch/set", [String(id), options]); },
-}, Input: {
-  ControllerKeyboardSetKeyState(key: number, down: boolean) { lab.keys.push([key, down]); },
-  RegisterForControllerStateChanges(fn: any) { lab.pads.add(fn); return { unregister() { lab.pads.delete(fn); } }; },
 } };
-w.afgLab = lab;
 
 // ------------------------------------------------------------------ @decky/ui
 const GamepadButton = { INVALID: 0, OK: 1, CANCEL: 2, SECONDARY: 3, OPTIONS: 4, BUMPER_LEFT: 5, BUMPER_RIGHT: 6, TRIGGER_LEFT: 7, TRIGGER_RIGHT: 8, DIR_UP: 9, DIR_DOWN: 10, DIR_LEFT: 11, DIR_RIGHT: 12, SELECT: 13, START: 14 };
