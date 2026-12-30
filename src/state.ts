@@ -2,7 +2,7 @@
 import { useEffect, useReducer } from "react";
 import { addEventListener, removeEventListener } from "@decky/api";
 import * as backend from "./backend";
-import type { GameDetail, GameRow, Kind, PluginInfo, Setup, Tool } from "./backend";
+import type { GameDetail, GameRow, Kind, Others, PluginInfo, Setup, Tool } from "./backend";
 import { readLaunchOptions, runningGame, writeLaunchOptions } from "./steam";
 
 export interface Notice { good: boolean; text: string }
@@ -12,7 +12,7 @@ export const state = {
   loaded: false, tools: [] as Tool[], plugin: null as PluginInfo | null, checkedAt: 0, checkError: "", checking: false,
   games: [] as GameRow[], open: "", chosen: "", details: {} as Record<string, GameDetail>,
   drafts: {} as Record<string, Setup>, notices: {} as Record<string, Notice>, busy: null as Busy | null,
-  tab: "game", error: "",
+  tab: "game", error: "", others: null as Others | null, looking: false,
 };
 const watchers = new Set<() => void>();
 export function set(change: Partial<typeof state>) { Object.assign(state, change); watchers.forEach((w) => w()); }
@@ -45,6 +45,18 @@ export async function refresh() {
     set({ error: words(e), loaded: true });
   }
 }
+
+/** Other plugins' games. Reads every game folder the first time, so the screens do not wait for it. */
+export async function findOthers(again = false) {
+  if (state.looking) return;
+  set({ looking: true });
+  const answer = await backend.findOthers(again).catch(() => null);
+  set({ looking: false, ...(answer?.ok ? { others: answer.data } : {}) });
+}
+export const hideOthers = async () => {
+  if (state.others) set({ others: { ...state.others, hidden: true } });
+  await backend.hideOthers();
+};
 
 export async function look(appid: string) {
   const options = await readLaunchOptions(appid).catch(() => null);
@@ -91,6 +103,43 @@ export const apply = (g: GameDetail) => working("Applying", "", async () => {
   } catch (e) {
     say(g.appid, false, words(e));
   }
+});
+
+/** Another plugin's files leave, the originals return and our setup goes in. If any step fails, all of it is undone. */
+async function takeOverOne(appid: string): Promise<Notice> {
+  const before = await readLaunchOptions(appid);
+  const taken = await backend.takeOver(appid, before);
+  if (!taken.ok) return { good: false, text: taken.message };
+  const { setup, verify, launch_options: clean } = taken.data;
+  let applied = false;
+  try {
+    let options = clean;
+    if (setup.upscaler !== "none" || setup.framegen !== "none") {
+      const answer = await backend.applySetup(appid, setup.upscaler, setup.framegen, clean);
+      if (!answer.ok) throw new Error(answer.message);
+      applied = true;
+      options = answer.data.launch_options ?? clean;
+    }
+    if (options !== before) await writeLaunchOptions(appid, options);
+  } catch (e) {
+    if (applied) await backend.restoreGame(appid, before);
+    const back = await backend.giveBack(appid);
+    await writeLaunchOptions(appid, before).catch(() => undefined);
+    return { good: false, text: back.ok ? `${words(e)} The game is as it was before.` : `${words(e)} ${back.message}` };
+  }
+  await backend.settle(appid);
+  forget(appid);
+  const done = setup.upscaler === "none" ? "The other plugin's files are out. Choose a setup below." : "Taken over. You can open the game.";
+  return { good: true, text: verify ? `${done} If it doesn't start, use Verify integrity of game files in Steam.` : done };
+}
+
+export const takeOver = (appids: string[]) => working("Taking over", "", async () => {
+  for (const appid of appids) {
+    hush(appid);
+    const { good, text } = await takeOverOne(appid).catch((e) => ({ good: false, text: words(e) }));
+    say(appid, good, text);
+  }
+  await findOthers();
 });
 
 async function undo(appid: string): Promise<string> {
@@ -160,6 +209,7 @@ export function useLive() {
   useEffect(() => {
     toRunning();
     void refresh().then(toRunning);
+    void findOthers();
     let last = runningGame();
     const timer = setInterval(() => {
       const now = runningGame();

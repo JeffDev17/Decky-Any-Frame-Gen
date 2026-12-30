@@ -6,6 +6,7 @@ import { ago, choiceWith, iconOf, toolHere, toolsOf, versionLine } from "../mode
 import { change, check, draft, draftOf, game, install, remove, set, updateAll, useApp } from "../state";
 import { Button, Icon, Note, Progress, Row, TabRow } from "../ui/parts";
 import { Nothing } from "./game";
+import { OthersList } from "./others";
 
 export function Updates() {
   const s = useApp(), count = s.tools.filter((t) => t.update).length;
@@ -40,6 +41,7 @@ export function ToolsSmall({ go }: { go: (tab: string) => void }) {
   return (
     <>
       <Updates />
+      <OthersList />
       {s.tools.map((t) => {
         const { state, line } = toolHere(t, g);
         const text = { install: "Install", update: "Update", use: "Use", settings: "Settings", no: "Not here" }[state];
@@ -71,6 +73,7 @@ export function ToolsFull() {
   return (
     <div className="afg-col" style={{ gap: 10 }}>
       <Updates />
+      <OthersList />
       {s.tools.map((t) => {
         const open = t.games.some((g) => g.appid === s.open), n = t.games.length;
         return (

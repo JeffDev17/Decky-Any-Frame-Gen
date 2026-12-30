@@ -52,6 +52,15 @@ HelixSR runs inside OptiScaler or on its own, never both in one game. The plugin
 3. Under **Developer**, choose **Install Plugin from ZIP File** and pick `any-frame-gen.zip` from this repository's releases. If there is no release yet, [build it](#develop).
 4. If you have the separate MAKO Decky plugin, remove it. Both would control the same files.
 
+### Already using another plugin?
+
+Games set up by Decky Framegen, Multi-Frame Gen or HelixSR's installer keep working. The plugin lists them under **Tools > Other plugins**.
+
+1. Press **Take over**. The other plugin's files leave, the originals it kept come back, and the same kind of setup goes in from here with fresh settings. If a step fails, the game goes back to how it was.
+2. When no game uses the old plugin any more, **Remove** opens Decky's own question to uninstall it.
+
+Its own frame generation goes too; choose MAKO instead. Mods added by hand can't be taken over, because their original files can't be told apart: remove them, then use *Verify integrity of game files* in Steam. Decky Framegen doesn't keep a game's own XeSS files; when that may matter, the plugin says so.
+
 ## Use
 
 1. Close the game and open **Any Frame Gen** in the Quick Access menu.
@@ -71,7 +80,7 @@ HelixSR runs inside OptiScaler or on its own, never both in one game. The plugin
 
 ### Good to know
 
-- Already using another plugin? Games it set up stay as they are. If OptiScaler or HelixSR is already in a game, both are blocked there until you remove it where it was added. MAKO's files and profiles are shared with the separate MAKO plugin, and a newer MAKO is not replaced.
+- OptiScaler or HelixSR that something else put in a game blocks both there until the game is taken over or cleaned.
 - Games with anti-cheat are blocked for OptiScaler and HelixSR, because changed files can get an account banned.
 - Only games installed through Steam are listed.
 - HelixSR's DLSS mode is not included. It has to be built on the Deck with NVIDIA's files.

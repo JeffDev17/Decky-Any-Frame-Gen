@@ -19,6 +19,11 @@ const shots = process.env.SHOTS;
   await page.goto(process.env.PREVIEW_URL ?? "http://localhost:8088/?view=small");
   await see("Nothing to apply");
 
+  await step("what was already on the Deck is shown first", async () => {
+    await see("Already on your Deck"); await see("3 games set up outside this plugin"); await shot("0-welcome");
+    await press("Not now"); await deck.getByText("Already on your Deck").waitFor({ state: "detached" });
+  });
+
   await step("choose a game and a setup, download and apply", async () => {
     await press("Change game", false); await shot("1-choose-game");
     await press("Cyberpunk 2077", false);
@@ -74,6 +79,23 @@ const shots = process.env.SHOTS;
     await lab.getByRole("checkbox").check(); await press("This game");
     await press("OptiScaler Will be", false); await press("Download and apply"); await see("Could not reach GitHub."); await shot("18-offline");
     await lab.getByRole("checkbox").uncheck();
+  });
+  await step("games from another plugin are taken over, or left as they were", async () => {
+    const card = deck.locator(".afg-card", { hasText: "Other plugins" }), before = await launch("1716740");
+    await press("Tools"); await card.waitFor(); await see("Decky Framegen: still used in 2 games"); await shot("20-others");
+    assert.equal(await card.getByRole("button", { name: "Remove Decky Framegen" }).count(), 0);
+    assert.equal(await card.getByRole("button", { name: "Take over Resident Evil 4" }).count(), 0);
+    await lab.getByRole("checkbox").check();
+    await press("Take over Starfield"); await see("Take over Starfield?"); await shot("21-ask"); await press("Take over");
+    await see("The game is as it was before."); assert.equal(await launch("1716740"), before); await shot("22-undone");
+    await lab.getByRole("checkbox").uncheck();
+    await press("Take over all 2"); await see("Take over 2 games?"); await press("Take over");
+    await see("Decky Framegen: no game uses it"); await shot("23-taken");
+    assert.equal(await launch("1716740"), 'WINEDLLOVERRIDES="dxgi=n,b" %command% -nointro');
+    await press("Remove Decky Framegen"); await see("Remove Decky Framegen?"); await deck.getByRole("dialog").getByRole("button", { name: "Remove", exact: true }).click();
+    await press("Look for other plugins again"); await card.getByText("Decky Framegen: no game uses it").waitFor({ state: "detached" });
+    await press("Games"); await press("Resident Evil 4", false); await see("Modded by hand"); await shot("24-by-hand");
+    await press("Games"); await press("Starfield", false); await see("Taken over. You can open the game."); await shot("25-starfield");
   });
   await browser.close();
   assert.deepEqual(problems, [], "the browser console has errors");

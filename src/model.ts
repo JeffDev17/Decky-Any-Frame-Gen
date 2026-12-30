@@ -1,5 +1,5 @@
 // What the screens say, worked out from the data. No React here, so it is tested on its own.
-import type { GameDetail, GameRow, GameStatus, Kind, Option, Setup, Tool } from "./backend";
+import type { GameDetail, GameRow, GameStatus, Kind, Option, Others, Setup, Tool } from "./backend";
 
 export type Sign = "ok" | "can" | "get" | "wait" | "no" | "off" | "new";
 export interface Line { sign: Sign; text: string }
@@ -38,6 +38,16 @@ export function rowLine(game: GameRow, draft: Setup | undefined, running: string
   if (game.status !== "none" && game.status !== "active")
     return { sign: STATUS[game.status].sign, text: { pending: "Needs applying", outdated: "Update available", damaged: "Needs repair", missing: "Needs repair" }[game.status] };
   return { sign: game.status === "none" ? "can" : "ok", text: game.appid === running ? "Playing now" : setupName(game.setup, tools) };
+}
+
+export const count = (n: number) => (n === 1 ? "1 game" : `${n} games`);
+/** Who set a game up instead of us: undefined for nobody, "" when it can't be told. */
+export const managedBy = (appid: string, others: Others | null) => others?.games.find((g) => g.appid === appid)?.who;
+export const managedText = (who: string) => (who ? `Managed by ${who}` : "Modded by hand");
+/** What a take over does, for the question before it. */
+export function takeOverText(who: string, name: string): string {
+  return `${who}'s files leave ${name} and the game's own files come back. Then the same kind of setup goes in from this plugin, with fresh settings, downloading what is missing.`
+    + ` ${who}'s own frame generation goes too, you can choose MAKO here afterwards. If anything fails, the game goes back to how it is now.`;
 }
 
 export interface ApplyButton { text: string; enabled: boolean }

@@ -5,7 +5,7 @@ import time
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
-from .. import tools
+from .. import others, tools
 from ..infrastructure import files, ini, launch_options, steam
 from ..infrastructure.launch_options import Added
 from ..infrastructure.steam import Contents, Game
@@ -105,7 +105,17 @@ class ShowGame(GameOperation):
             appid=game.appid, name=game.name, setup=setup_of(record), status=status,
             features=contents.features, anticheat=contents.anticheat, folders=contents.exe_dirs,
             folder=self.context(game, contents, ours, "").exe_dir, options=offered, settings=settings,
-            hint=(record or {}).get("hint", ""), running=appid in self.app.processes.running_apps())
+            hint=(record or {}).get("hint", ""), other=self._other(game, contents, options or "", record),
+            running=appid in self.app.processes.running_apps())
+
+    @staticmethod
+    def _other(game: Game, contents: Contents, options: str, record: Optional[Dict[str, Any]]) -> Dict[str, Any]:
+        """Another plugin's setup in this game: who made it, and whether we can take it over."""
+        launcher = "Decky Framegen" in launch_options.other_tools(options)
+        if record or not (contents.places or launcher):
+            return {"found": False, "who": "", "can": False}
+        name = others.who(game.folder, contents.places) if contents.places else "Decky Framegen"
+        return {"found": True, "who": name, "can": bool(name)}
 
     @staticmethod
     def _value(setting: Any, chosen: Dict[str, str], prefs: Dict[str, str], record: Optional[Dict[str, Any]]) -> str:

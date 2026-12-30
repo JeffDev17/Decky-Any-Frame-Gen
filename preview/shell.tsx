@@ -64,6 +64,9 @@ w.DFL = {
   Navigation: { Navigate: (r: string) => { if (lab.routes[r]) { lab.view = "full"; redraw(); } }, CloseSideMenus() {}, OpenQuickAccessMenu() { lab.view = "small"; redraw(); }, NavigateToExternalWeb: (u: string) => console.log("[preview] would open", u) },
 };
 
+w.DeckyPluginLoader = { uninstallPlugin: (name: string, strTitle: string, strOKButtonText: string, strDescription: string) =>
+  showModal(h(ConfirmModal, { strTitle, strOKButtonText, strDescription, onOK: () => void post("/lab/uninstall", [name]) })) };
+
 // ------------------------------------------------------------------ @decky/api
 const listeners: Record<string, Set<any>> = {};
 const call = (route: string, ...args: unknown[]) => post("/call/" + route, args);

@@ -1,7 +1,8 @@
 import { Focusable } from "@decky/ui";
 import type { GameDetail, Kind } from "../backend";
-import { applyButton, choiceName, iconOf, option, optionLine, rowLine, setupName, step, steps } from "../model";
+import { applyButton, managedBy, managedText, choiceName, iconOf, option, optionLine, rowLine, setupName, step, steps } from "../model";
 import { apply, change, choose, draft, draftOf, game, restore, useApp } from "../state";
+import { OtherHere } from "./others";
 import { Art, Button, Icon, Note, Progress, Row, Sign, signColor } from "../ui/parts";
 
 const KINDS: [Kind, string, string][] = [
@@ -29,6 +30,7 @@ export function GameSmall() {
   const d = draftOf(g), locked = s.open === g.appid || !!s.busy;
   return (
     <>
+      <OtherHere g={g} />
       {KINDS.map(([kind, title]) => (
         <Focusable key={kind} className="afg-card afg-line" flow-children="horizontal" style={{ padding: 6 }}>
           <Button className="afg-square" label={`Previous: ${title}`} disabled={locked} onClick={() => draft(g, kind, step(g, kind, d[kind], -1))}><Icon name="left" /></Button>
@@ -51,6 +53,7 @@ export function GameFull({ go }: { go: (tab: string) => void }) {
     <div className="afg-col" style={{ gap: 12 }}>
       <div className="afg-line" style={{ gap: 12 }}><Art appid={g.appid} name={g.name} w={34} />
         <div><h1>{g.name}</h1><span className="afg-dim">{found.length ? `Found in the game: ${found.join(", ")}` : "No upscaler files found in the game"}{g.anticheat ? ". Has anti-cheat" : ""}</span></div></div>
+      <OtherHere g={g} />
       <Focusable className="afg-gamegrid" flow-children="horizontal">
         {KINDS.map(([kind, title, about]) => (
           <Focusable key={kind} className="afg-col" flow-children="vertical">
@@ -95,12 +98,13 @@ export function GameList({ big, after }: { big?: boolean; after: () => void }) {
   return (
     <Focusable className="afg-col" flow-children="vertical">
       {rows.map((g) => {
-        const line = rowLine(g, s.drafts[g.appid], s.open, s.tools);
+        const who = g.status === "none" ? managedBy(g.appid, s.others) : undefined;
+        const line = who === undefined ? rowLine(g, s.drafts[g.appid], s.open, s.tools) : { sign: "wait" as const, text: managedText(who) };
         return (
           <Button key={g.appid} look="card" pressed={!big && g.appid === s.chosen} onClick={() => { choose(g.appid); after(); }}>
             <Art appid={g.appid} name={g.name} w={big ? 32 : 26} />
-            <span className="afg-grow"><b className="afg-cut">{g.name}</b><span className="afg-dim afg-cut">{big && g.appid === s.open ? "Playing now" : big ? setupName(g.setup, s.tools) : line.text}</span></span>
-            {big && <span style={{ color: signColor(line.sign), fontWeight: 700 }}>{line.sign === "can" ? "" : line.sign === "ok" ? "In use" : line.text}</span>}
+            <span className="afg-grow"><b className="afg-cut">{g.name}</b><span className="afg-dim afg-cut">{big && g.appid === s.open ? "Playing now" : big && who === undefined ? setupName(g.setup, s.tools) : line.text}</span></span>
+            {big && <span style={{ color: signColor(line.sign), fontWeight: 700 }}>{line.sign === "can" ? "" : line.sign === "ok" ? "In use" : who === undefined ? line.text : ""}</span>}
             <Sign name={line.sign} />
           </Button>
         );

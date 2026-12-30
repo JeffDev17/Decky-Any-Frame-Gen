@@ -48,3 +48,10 @@ test("using a tool keeps what fits beside it", () => {
   const nowhere = game(); nowhere.options.upscaler = nowhere.options.upscaler.map((x) => x.id === "none" ? x : { ...x, level: "no" });
   assert.equal(m.toolHere(installed, nowhere).state, "no");
 });
+test("games another plugin set up", () => {
+  const others = { hidden: false, plugins: [], games: [{ appid: "1", name: "G", who: "Decky Framegen" }, { appid: "2", name: "H", who: "" }] };
+  assert.equal(m.managedText(m.managedBy("1", others)), "Managed by Decky Framegen");
+  assert.equal(m.managedText(m.managedBy("2", others)), "Modded by hand");
+  assert.equal(m.managedBy("3", others), undefined);
+  assert.equal(m.managedBy("1", null), undefined);
+});

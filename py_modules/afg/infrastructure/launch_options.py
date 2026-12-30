@@ -45,6 +45,38 @@ def other_tools(options: str) -> List[str]:
     return [name for pattern, name in _LAUNCHERS if pattern.search(head)]
 
 
+_MAKO = re.compile(r"(?<!\S)(?:\S*/)?mako-(?:run|launch)\s+")
+
+
+def runs_mako(options: str) -> bool:
+    return COMMAND in options and bool(_MAKO.search(options.split(COMMAND, 1)[0]))
+
+
+def _bare(text: str) -> str:
+    text = _squeeze(text)
+    return "" if text == COMMAND else text
+
+
+def without_mako(options: str) -> str:
+    head, command, rest = options.partition(COMMAND)
+    return _bare(_MAKO.sub("", head) + command + rest)
+
+
+def take_out(options: str, dlls: List[str], managed: str = "", before: str = "") -> str:
+    """Removes what another plugin added: its overrides and its launcher. When the options are exactly the ones
+    it wrote (`managed`), what the person had `before` comes back."""
+    text = _squeeze(options)
+    if managed and " ".join(text.split()) == managed:
+        text = _squeeze(before)
+    without = remove(text, Added(dlls=dlls))
+    if without != text:                             # it asks games not to see a Deck, together with its override
+        without = re.sub(r"(?<!\S)SteamDeck=0\s+", "", without, count=1)
+    head, command, rest = without.partition(COMMAND)
+    if command:
+        head = re.sub(r"(?<!\S)\S*/fgmod/fgmod\s+", "", head)
+    return _bare(head + command + rest)
+
+
 def _overridden(value: str) -> List[str]:
     names: List[str] = []
     for part in value.split(";"):

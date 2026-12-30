@@ -7,6 +7,7 @@ import asyncio
 import json
 import logging
 import os
+import shutil
 import sys
 import threading
 import time
@@ -28,7 +29,14 @@ GAMES = [
     ("367520", "Hollow Knight", {"hollow_knight.x86_64": ""}),
     ("1245620", "ELDEN RING", {"Game/eldenring.exe": "", "Game/start_protected_game.exe": ""}),
     ("870780", "Control Ultimate Edition", {"Control_DX12.exe": "", "nvngx_dlss.dll": ""}),
+    ("1716740", "Starfield", {"Starfield.exe": "", "nvngx_dlss.dll": ""}),
+    ("2124490", "SILENT HILL 2", {"SHProto-Win64-Shipping.exe": "", "nvngx_dlss.dll": ""}),
+    ("2050650", "Resident Evil 4", {"re4.exe": "", "nvngx_dlss.dll": "", "OptiScaler.ini": "", "dxgi.dll": ""}),
 ]
+# Two games that Decky Framegen had set up before, laid out the way it leaves them.
+FRAMEGEN = {"dxgi.dll": "OptiScaler", "OptiScaler.ini": "", "fakenvapi.ini": "", "amd_fidelityfx_dx12.dll": "", "FRAMEGEN_PATCH":
+            json.dumps({"dll_name": "dxgi.dll", "original_launch_options": "-nointro"})}
+FRAMEGEN_GAMES = ("1716740", "2124490")
 
 
 class SlowGitHub(FakeGitHub):
@@ -58,8 +66,9 @@ def serve(port, real):
     deck.setUp()
     os.environ["HOME"] = str(deck.home)
     for appid, name, contents in GAMES:
-        deck.add_game(appid, name, files=contents)
+        deck.add_game(appid, name, files=dict(contents, **(FRAMEGEN if appid in FRAMEGEN_GAMES else {})))
     events, launch = [], {"1817070": "-nosplash", "367520": "mangohud %command%"}
+    launch.update({a: "WINEDLLOVERRIDES=dxgi=n,b SteamDeck=0 %command%" for a in FRAMEGEN_GAMES})
 
     async def emit(event, *args):
         events.append([event, *args])
@@ -82,6 +91,10 @@ def serve(port, real):
     for tool in app.tools.values():
         tool.github = hub
     app.processes = deck.processes
+    app.paths.plugin = deck.home / "homebrew/plugins/any-frame-gen"
+    framegen = app.paths.plugins / "Decky-Framegen/plugin.json"
+    framegen.parent.mkdir(parents=True)
+    framegen.write_text('{"name": "Decky-Framegen"}')
     loop = asyncio.new_event_loop()
     threading.Thread(target=loop.run_forever, daemon=True).start()
     wait = lambda coroutine: asyncio.run_coroutine_threadsafe(coroutine, loop).result(700)  # noqa: E731
@@ -95,6 +108,8 @@ def serve(port, real):
             hub.versions.update({"optiscaler/OptiScaler": "0.9.5", "lonewolf0622/HelixSR": "3.5.0"})
         elif what == "offline" and not real:
             hub.offline = value
+        elif what == "uninstall" and value == "Decky-Framegen":
+            shutil.rmtree(framegen.parent, ignore_errors=True)
         elif what == "game_update":
             for path in deck.steam.rglob("dxgi.dll"):
                 path.unlink()

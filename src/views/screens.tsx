@@ -6,6 +6,7 @@ import { game, set, useApp, useLive } from "../state";
 import { Art, Bumpers, Button, Icon, TabRow } from "../ui/parts";
 import { css } from "../ui/style";
 import { GameFull, GameList, GameSmall } from "./game";
+import { Welcome } from "./others";
 import { ToolPage, ToolsFull, ToolsSmall } from "./tools";
 
 export const ROUTE = "/any-frame-gen";
@@ -38,6 +39,7 @@ export function SmallPanel() {
     <Bumpers className="afg afg-panel" items={tabs} active={tab} onPick={pick}>
       <style>{css}</style>
       <TabRow items={tabs} active={tab} onPick={pick} />
+      {tab === "game" && !picking && <Welcome go={go} />}
       {g && (
         <Button look="card" onClick={() => setPicking(!picking)} label={picking ? "Cancel" : `Change game, now ${g.name}`}>
           <Art appid={g.appid} name={g.name} w={28} />
@@ -63,6 +65,7 @@ export function FullScreen() {
       <Focusable className="afg-body" key={tab}>
         {tab === "games" && <div className="afg-col" style={{ gap: 10 }}>
           {empty && <div className="afg-card afg-line"><div className="afg-grow"><h2>Pick a game to start</h2><span className="afg-dim">Choose an upscaler or a frame generator for it. What it needs is downloaded then.</span></div></div>}
+          <Welcome go={go} />
           <h1>Your games</h1><GameList big after={() => go("game")} /></div>}
         {tab === "game" && <GameFull go={go} />}
         {tab === "tools" && <ToolsFull />}

@@ -14,7 +14,10 @@ const games = [
   game("1091500", "Cyberpunk 2077", ["dlss", "dlssg", "fsr31", "xess"]), game("870780", "Control Ultimate Edition", ["dlss"]),
   game("1245620", "ELDEN RING", [], { anticheat: true }), game("1203620", "Enshrouded", ["dlss"]),
   game("1551360", "Forza Horizon 5", ["dlss"], { anticheat: true }), game("367520", "Hollow Knight", [], { windows: false }),
-  game("1817070", "Marvel's Spider-Man Remastered", ["dlss", "xess"])];
+  game("2050650", "Resident Evil 4", ["dlss"]),
+  game("2124490", "SILENT HILL 2", ["dlss"]), game("1817070", "Marvel's Spider-Man Remastered", ["dlss", "xess"]), game("1716740", "Starfield", ["dlss"])];
+const theirs: Record<string, string> = { "1716740": "Decky Framegen", "2124490": "Decky Framegen", "2050650": "" }, held: Record<string, string> = {};
+const others = { hidden: false, plugin: true };
 const tool = (id: string, name: string, kind: string, about: string, combines: string, size_mb: number, latest: string) => ({ id, name, kind, about, combines, size_mb, latest, installed: false, version: "", notice: "", page: "" });
 const tools = [
   tool("optiscaler", "OptiScaler", "upscaler", "Swaps the game's upscaler for FSR or XeSS", "Works with MAKO and HelixSR", 55, "0.9.4"),
@@ -32,7 +35,8 @@ const controls = [
   control("log", "Loading", "Log file", "Writes OptiScaler.log next to the game. For finding problems.", onOff)];
 
 let open = "", offline = false, checked = Date.now() / 1000;
-const launch: Record<string, string> = {}, events: unknown[][] = [];
+const managed = "WINEDLLOVERRIDES=dxgi=n,b SteamDeck=0 %command%";
+const launch: Record<string, string> = { "1716740": managed, "2124490": managed }, events: unknown[][] = [];
 const find = (id: string) => games.find((g) => g.appid === id)!;
 const used = (s: Setup) => [s.upscaler, s.framegen].filter((x) => x !== "none").flatMap((x) => x.split("+"));
 const status = (g: (typeof games)[0]) => g.status === "active" && used(g.setup).some((t) => tools.find((x) => x.id === t)!.version !== g.versions[t]) ? "outdated" : g.status;
@@ -50,6 +54,7 @@ function support(g: (typeof games)[0], tool: string, inside: boolean) {
   if (tool === "mako" || tool === "none") return ["ok", ""];
   if (!g.windows) return ["no", "No Windows program found in this game's folder"];
   if (g.anticheat) return ["no", "Has anti-cheat. Changing its files can get an account banned"];
+  if (g.appid in theirs) return ["no", "OptiScaler was already added by something else"];
   if (tool === "helixsr" && !inside && !g.features.includes("fsr31")) return ["no", "Needs a game with FSR 3.1. Use it inside OptiScaler instead"];
   return ["ok", ""];
 }
@@ -61,7 +66,7 @@ const calls: Record<string, (...a: any[]) => any> = {
   show_game(id: string) {
     const g = find(id), option = (o: string) => { const list = o === "none" ? [] : o.split("+"), [level, reason] = support(g, list.at(-1) ?? "none", list.length > 1); return { id: o, tools: list, level, reason }; };
     const helix = g.setup.upscaler === "optiscaler+helixsr";
-    return ok({ ...g, status: status(g), folder: ".", folders: ["."], running: open === id, hint: g.setup.upscaler === "none" ? "" : g.setup.upscaler === "helixsr" ? "In the game, choose AMD FSR" : "In the game, choose DLSS, or FSR if there is no DLSS",
+    return ok({ ...g, other: { found: id in theirs, who: theirs[id] ?? "", can: !!theirs[id] }, status: status(g), folder: ".", folders: ["."], running: open === id, hint: g.setup.upscaler === "none" ? "" : g.setup.upscaler === "helixsr" ? "In the game, choose AMD FSR" : "In the game, choose DLSS, or FSR if there is no DLSS",
       options: { upscaler: ["none", "optiscaler", "optiscaler+helixsr", "helixsr"].map(option), framegen: ["none", "mako"].map(option) },
       settings: { optiscaler: controls.map((c) => ({ ...c, value: g.values[c.key] ?? (c.key === "output" && helix ? "fsr31" : c.value) })), helixsr: [], mako: [] } });
   },
@@ -71,8 +76,14 @@ const calls: Record<string, (...a: any[]) => any> = {
     await wait(500);
     g.setup = next; g.status = used(next).length ? "active" : "none"; versions(g);
     const parts = [/opti/.test(upscaler) && `WINEDLLOVERRIDES="${g.values.proxy || "dxgi"}=n,b"`, framegen === "mako" && "~/.local/bin/mako-run"].filter(Boolean);
-    return ok({ launch_options: parts.length ? [...parts, "%command%"].join(" ") : "" });
+    return ok({ launch_options: parts.length ? [...parts, "%command%"].join(" ") + (id in held ? " -nointro" : "") : "" });
   },
+  find_others: () => ok({ hidden: others.hidden, games: Object.entries(theirs).map(([appid, who]) => ({ appid, name: find(appid).name, who })),
+    plugins: others.plugin ? [{ id: "Decky-Framegen", name: "Decky Framegen", games: Object.keys(theirs).filter((a) => theirs[a]).map((a) => find(a).name) }] : [] }),
+  hide_others: () => { others.hidden = true; return ok({}); },
+  async take_over(id: string) { await wait(500); held[id] = theirs[id]; delete theirs[id]; return ok({ launch_options: "-nointro", setup: { upscaler: "optiscaler", framegen: "none" }, verify: false }); },
+  give_back(id: string) { theirs[id] = held[id]; return ok({}); },
+  settle: () => ok({}),
   async restore_game(id: string) { await wait(400); Object.assign(find(id), { setup: plain(), status: "none" }); return ok({ launch_options: "", left: [] }); },
   async install_tool(id: string) {
     await get(id);
@@ -93,6 +104,7 @@ function makoCall(name: string, args: any[]) {
   return recorded[name] ?? { success: false, error: "Not part of this demo", message: "Not part of this demo" };
 }
 const lab: Record<string, (value: any) => void> = {
+  uninstall: () => { others.plugin = false; },
   open: (id) => { open = id; }, offline: (on) => { offline = on; },
   updates: () => { tools[0].latest = "0.9.5"; tools[2].latest = "3.5.0"; },
   game_update: () => games.forEach((g) => { if (g.setup.upscaler !== "none") g.status = "damaged"; }),

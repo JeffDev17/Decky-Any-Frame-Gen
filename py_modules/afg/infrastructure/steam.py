@@ -14,15 +14,23 @@ _NOT_THE_GAME = re.compile(
     r"touchup|cleanup|installer|vc_?redist|dotnet|benchmark", re.I)
 _ANTICHEAT = ("easyanticheat", "battleye", "beclient", "equ8", "start_protected_game", "anticheatexpert",
               "xigncode", "nprotect", "gameguard")
-_SKIP_DIRS = {"_commonredist", "__installer", "redist", "directx", "mono", "monobleedingedge"}
+ASIDE = ".afg-taking-over"       # where another plugin's files wait while a game changes hands
+_SKIP_DIRS = {"_commonredist", "__installer", "redist", "directx", "mono", "monobleedingedge", ASIDE}
 _FEATURES = {
     "nvngx_dlss.dll": "dlss", "sl.dlss.dll": "dlss", "nvngx_dlssg.dll": "dlssg",
     "amd_fidelityfx_upscaler_dx12.dll": "fsr31", "amd_fidelityfx_dx12.dll": "fsr31", "amd_fidelityfx_vk.dll": "fsr31",
     "libxess.dll": "xess", "libxess_dx11.dll": "xess",
 }
 
-# Files that only exist where someone installed these tools. HelixSR has AMD's own file renamed like this.
-_MARKS = {"optiscaler.ini": "OptiScaler", "amd_fidelityfx_upscaler_dx12.amd.dll": "HelixSR"}
+# Files that only exist where someone installed these tools.
+_MARKS = {"optiscaler.ini": ["OptiScaler"], "framegen_patch": ["OptiScaler"], "helixsr-install.json": ["HelixSR"],
+          "helixsr-scaler.files": ["OptiScaler", "HelixSR"], "amd_fidelityfx_upscaler_dx12.amd.dll": ["HelixSR"]}
+
+
+def _marks(low: str) -> List[str]:
+    if low.startswith("amd_fidelityfx") and low.endswith(".original.dll"):
+        return ["HelixSR"]                          # the game's own file, kept by HelixSR's installer
+    return _MARKS.get(low, [])
 
 
 def parse_vdf(text: str) -> Dict[str, Any]:
@@ -62,6 +70,7 @@ class Contents:
     fsr_files: List[str] = field(default_factory=list)    # AMD's separate FSR 3.1 upscaler DLLs
     anticheat: bool = False
     foreign: List[str] = field(default_factory=list)      # tools in there that we did not place
+    places: List[str] = field(default_factory=list)       # the folders they are in
 
     @property
     def windows(self) -> bool:
@@ -108,6 +117,7 @@ class SteamLibrary:
 
 def inspect(folder: Path, ignore: Iterable[str] = (), max_depth: int = 7) -> Contents:
     exes: List[Tuple[int, int, str]] = []
+    places: List[str] = []
     features, fsr_files, foreign, anticheat = set(), [], set(), False
     ignored = {p.lower() for p in ignore}
     base = str(folder)
@@ -123,8 +133,10 @@ def inspect(folder: Path, ignore: Iterable[str] = (), max_depth: int = 7) -> Con
             if path.lower() in ignored:
                 continue
             anticheat = anticheat or any(a in low for a in _ANTICHEAT)
-            if low in _MARKS:
-                foreign.add(_MARKS[low])
+            found = _marks(low)
+            foreign.update(found)
+            if found and rel not in places:
+                places.append(rel)
             if low in _FEATURES:
                 features.add(_FEATURES[low])
                 if low == "amd_fidelityfx_upscaler_dx12.dll":
@@ -135,7 +147,7 @@ def inspect(folder: Path, ignore: Iterable[str] = (), max_depth: int = 7) -> Con
     for _, _, rel in sorted(exes, key=lambda e: (-e[0], -e[1], len(e[2]))):
         if rel not in ordered:
             ordered.append(rel)
-    return Contents(ordered[:6], sorted(features), sorted(fsr_files), anticheat, sorted(foreign))
+    return Contents(ordered[:6], sorted(features), sorted(fsr_files), anticheat, sorted(foreign), places)
 
 
 def _rank(rel: str, exe: str) -> int:

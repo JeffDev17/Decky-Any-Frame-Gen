@@ -18,10 +18,21 @@ export interface Setting {
   key: string; label: string; help: string; group: string; value: string; options: { value: string; name: string }[];
 }
 export interface GameDetail extends GameRow {
+  other: { found: boolean; who: string; can: boolean };
   features: string[]; anticheat: boolean; folder: string; folders: string[]; hint: string; running: boolean;
   options: Record<Kind, Option[]>; settings: Record<string, Setting[]>;
 }
 
+/** What other plugins already did on this Deck. `id` is the plugin's name in Decky. */
+export interface Others {
+  hidden: boolean; games: { appid: string; name: string; who: string }[]; plugins: { id: string; name: string; games: string[] }[];
+}
+
+export const findOthers = callable<[boolean], Result<Others>>("find_others");
+export const hideOthers = callable<[], Result<object>>("hide_others");
+export const takeOver = callable<[string, string], Result<{ launch_options: string; setup: Setup; verify: boolean }>>("take_over");
+export const giveBack = callable<[string], Result<object>>("give_back");
+export const settle = callable<[string], Result<object>>("settle");
 export const listTools = callable<[], Result<{ tools: Tool[]; plugin: PluginInfo; checked_at: number; check_error: string }>>("list_tools");
 export const checkUpdates = callable<[boolean], Result<{ checked: boolean }>>("check_updates");
 export const installTool = callable<[string], Result<{ version: string; updated: string[]; waiting: string[]; failed: string[] }>>("install_tool");

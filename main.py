@@ -10,7 +10,7 @@ import decky
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "py_modules"))
 
 from afg.app import App, Paths  # noqa: E402
-from afg.operations import games, tools  # noqa: E402
+from afg.operations import games, others, tools  # noqa: E402
 from afg.tools.mako.host import MakoHost  # noqa: E402
 
 PLUGIN_DIR = Path(decky.DECKY_PLUGIN_DIR)
@@ -69,9 +69,25 @@ class Plugin:
     async def set_setting(self, appid, tool, key, value):
         return await self._run(games.SetSetting, appid, tool, key, value)
 
+    async def find_others(self, again=False):
+        return await self._run(others.FindOthers, again)
+
+    async def hide_others(self):
+        return await self._run(others.HideOthers)
+
+    async def take_over(self, appid, options):
+        return await self._run(others.TakeOver, appid, options)
+
+    async def give_back(self, appid):
+        return await self._run(others.GiveBack, appid)
+
+    async def settle(self, appid):
+        return await self._run(others.Settle, appid)
+
     async def _main(self):
         self.loop = asyncio.get_running_loop()
         await self._run(games.Recover)
+        await self._run(others.RecoverTakeOvers)
         try:
             await self.mako.start()
         except Exception:
