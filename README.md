@@ -166,6 +166,8 @@ upstream.json              the MAKO version that is built in
 - [Multi-Frame Gen](https://github.com/MWGIH/DeckyMultiFrameGen), which inspired this plugin, and [Decky LSFG-VK](https://github.com/xXJSONDeruloXx/decky-lsfg-vk), a reference for its tabs
 - [Decky Loader](https://github.com/SteamDeckHomebrew/decky-loader)
 
+**AI disclosure:** The code was written with AI (Claude), under my direction. The architecture, code patterns, flexible structure for new integrations, feature planning, design direction and testing on a real Steam Deck are mine. OptiScaler, MAKO and HelixSR are made by their own authors; this plugin installs and manages them.
+
 ## Licence
 
 Free and open source under GPL-3.0-or-later. MAKO's frame generation model has its own non-commercial licence. See [NOTICE.md](NOTICE.md).
