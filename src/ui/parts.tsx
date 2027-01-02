@@ -32,6 +32,12 @@ export function Icon({ name, size = 20, color = "currentColor", width = 2 }: { n
     </svg>
   );
 }
+/** The plugin in Decky's menu: frames behind a playing one. */
+export const PluginIcon = () => (
+  <svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M7 4h14v11 M3 8.5h14v11H3z" /><path d="M8.3 11.2v5.6l4.6-2.8z" fill="currentColor" strokeWidth={1} />
+  </svg>
+);
 export const Sign = ({ name, size = 16 }: { name: SignName; size?: number }) => <Icon name={SIGNS[name][0]} color={SIGNS[name][1]} size={size} width={2.6} />;
 
 /** Steam's notice keeps its picture in a fixed box that centres nothing and has none of our styles, so these bring their own. */
