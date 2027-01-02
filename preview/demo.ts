@@ -28,7 +28,7 @@ const games = [
 const sources = [["steam", "Steam", ""], ["emudeck", "EmuDeck", ""], ["recomp", "RecompLauncher", ""], ["heroic", "Heroic", heroic], ["other", "Other", ""]];
 const self = { version: "0.1.12", latest: "", update: false, url: "https://github.com/JeffDev17/Decky-Any-Frame-Gen/releases", size_mb: 28 };
 const theirs: Record<string, string> = { "1716740": "Decky Framegen", "2124490": "Decky Framegen", "2050650": "" }, held: Record<string, string> = {};
-const notices = { on: true }, menu = { button: "" };
+const notices = { on: true }, menu = { button: null as string | null };
 const others = { hidden: false, plugin: true };
 const tool = (id: string, name: string, kind: string, about: string, combines: string, size_mb: number, latest: string) => ({ id, name, kind, about, combines, size_mb, latest, installed: false, version: "", notice: "", page: "" });
 const tools = [

@@ -69,7 +69,7 @@ function InGameMenu({ g, open }: { g: GameDetail; open: boolean }) {
       {s.back_buttons && <div className="afg-card afg-setting">
         <div className="afg-grow"><b>Open it with a back button</b> <Beta /><br /><span className="afg-dim">For every game with OptiScaler. Leave that button free in the layout.</span></div>
         <Focusable className="afg-segs" flow-children="horizontal">
-          {["", ...BACK_BUTTONS].map((b) => <Button key={b} look="seg" pressed={b === s.menu_button} onClick={() => void setMenuButton(b)}>{b || "None"}</Button>)}
+          {["", ...BACK_BUTTONS].map((b) => <Button key={b} look="seg" pressed={b === (s.menu_button ?? "")} onClick={() => void setMenuButton(b)}>{b || "None"}</Button>)}
         </Focusable>
       </div>}
       <div className="afg-card afg-col">

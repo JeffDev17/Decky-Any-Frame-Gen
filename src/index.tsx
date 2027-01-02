@@ -3,7 +3,9 @@ import { Navigation } from "@decky/ui";
 import type { News } from "./model";
 import { choose, set, start } from "./state";
 import { Icon, NoticeBadge, NoticeTools } from "./ui/parts";
-import { FullScreen, ROUTE, SmallPanel, Title } from "./views/screens";
+import { addToGameMenu } from "./menu";
+import { ROUTE } from "./steam";
+import { FullScreen, SmallPanel, Title } from "./views/screens";
 import { startMako } from "./views/tools";
 
 const notice = ({ good, title, body, uses }: News, appid: string) => toaster.toast({
@@ -13,7 +15,7 @@ const notice = ({ good, title, body, uses }: News, appid: string) => toaster.toa
 });
 
 export default definePlugin(() => {
-  const stops = [start(notice), startMako()];
+  const stops = [start(notice), startMako(), addToGameMenu()];
   routerHook.addRoute(ROUTE, FullScreen, { exact: true });
   return {
     name: "Any Frame Gen",

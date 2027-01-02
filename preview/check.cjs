@@ -176,6 +176,19 @@ const shots = process.env.SHOTS;
     await lab.locator("#played").selectOption("off"); await deck.getByRole("alert").getByText("Set DLSS to Off in-game").waitFor({ timeout: 9000 }); await shot("66-reversed-notice");
     await lab.locator("#open").selectOption(""); await lab.getByRole("button", { name: "Small panel" }).click(); await press("This game"); await see(/DLSS option is reversed/); await shot("67-reversed-small");
   });
+  await step("one press in the library's menu sets a game up and opens it", async () => {
+    const menu = deck.getByRole("menu"), of = async (id) => { await lab.locator("#menu").selectOption(id); await menu.waitFor(); }, playing = (id) => page.waitForFunction((a) => afgLab.open === a, id, { timeout: 20000 });
+    await of("870780"); assert.deepEqual(await menu.getByRole("button").allInnerTexts(), ["Play", "Add to favorites", "Manage", "Set it up for me and play", "Properties..."]); await shot("70-library-menu");
+    await press("Set it up for me and play"); await shot("71-setting-up"); await playing("870780"); await deck.getByRole("alert").getByText("Turn on DLSS").waitFor(); await shot("72-playing");
+    assert.equal(await launch("870780"), 'WINEDLLOVERRIDES="dxgi=n,b" ~/.local/bin/mako-run %command%');
+    // Another game is open: nothing is changed. A game with a setup: its page. An added game: opened by its long number.
+    await of("1203620"); await press("Set it up for me and play"); await deck.getByRole("alert").getByText("Another game is open").waitFor(); assert.equal(await launch("1203620"), "");
+    await lab.locator("#open").selectOption("");
+    await of("870780"); await press("Any Frame Gen"); await see("Your setup"); await page.waitForTimeout(800); assert.equal(await page.evaluate(() => afgLab.open), "");
+    await of("3000000005"); await press("Set it up for me and play"); await playing("3000000005"); await lab.locator("#open").selectOption("");
+    await of("3000000004"); await press("Set it up for me and play"); await see(/Settings > Advanced > Wrapper/); assert.equal(await page.evaluate(() => afgLab.open), "");
+    await lab.getByRole("button", { name: "Small panel" }).click();
+  });
   await step("the plugin updates itself through Decky", async () => {
     await press("This game"); await see("Any Frame Gen 0.2.0 is out. You have 0.1.12"); await shot("40-update");
     await deck.getByRole("button", { name: /^Update/ }).click(); await see(/Downloading/); await shot("41-update-download");

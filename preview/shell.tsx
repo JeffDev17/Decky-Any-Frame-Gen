@@ -1,8 +1,11 @@
 // A small stand-in for Steam and Decky, so the plugin's real bundle (dist/index.js) runs in Chrome.
 // Keys: arrows move the focus like the D-pad, Enter is A, Q and E are L1 and R1.
+import "./react-global";
 import * as React from "react";
 import * as ReactDOM from "react-dom";
 import { createRoot } from "react-dom/client";
+import { afterPatch, beforePatch } from "@decky/ui/dist/utils/patcher";
+import { findInReactTree, findInTree } from "@decky/ui/dist/utils/react/react";
 
 const w = window as any, h = React.createElement;
 const post = async (path: string, args: unknown[]) => {
@@ -14,12 +17,15 @@ const post = async (path: string, args: unknown[]) => {
 };
 
 // ------------------------------------------------------------------ Steam
-const lab = { open: "", view: new URLSearchParams(location.search).get("view") ?? "small", plugin: null as any, routes: {} as Record<string, any>, modals: [] as any[], toasts: [] as any[], keys: [] as any[] };
+const lab = { open: "", menu: "", view: new URLSearchParams(location.search).get("view") ?? "small", plugin: null as any, routes: {} as Record<string, any>, modals: [] as any[], toasts: [] as any[], keys: [] as any[] };
 const redraws = new Set<() => void>();
 const redraw = () => redraws.forEach((f) => f());
 const useRedraw = () => { const [, f] = React.useReducer((n: number) => n + 1, 0); React.useEffect(() => { redraws.add(f); return () => { redraws.delete(f); }; }, []); };
 const Router = { get MainRunningApp() { return lab.open ? { appid: Number(lab.open), display_name: "Game" } : undefined; } };
+w.appStore = { GetAppOverviewByAppID: (id: number) => ({ appid: id, m_gameid: id > 2 ** 31 ? `long-${id}` : String(id) }) };
+const openGame = async (id: string) => { await post("/lab/open", [id]); lab.open = id; redraw(); };
 w.SteamClient = { Apps: {
+  RunGame(id: string) { lab.view = ""; void openGame(id.replace("long-", "")); },
   RegisterForAppDetails(id: number, fn: any) { void post("/launch/get", [String(id)]).then((o) => fn(id > 2 ** 31 ? { strShortcutLaunchOptions: o } : { strLaunchOptions: o })); return { unregister() {} }; },
   SetAppLaunchOptions(id: number, options: string) { if (id < 2 ** 31) void post("/launch/set", [String(id), options]); },
   SetShortcutLaunchOptions(id: number, options: string) { if (id > 2 ** 31) void post("/launch/set", [String(id), options]); },
@@ -56,6 +62,21 @@ const ConfirmModal = (p: any) => { const close = () => p.closeModal?.(); return 
   h(DialogButton, { onClick: () => { p.onOK?.(); close(); } }, p.strOKButtonText ?? "OK"), h("p", null), h(DialogButton, { onClick: () => { p.onCancel?.(); close(); } }, p.strCancelButtonText ?? "Cancel")); };
 const showModal = (node: any) => { const entry: any = {}; entry.Close = () => { lab.modals = lab.modals.filter((m) => m !== entry); redraw(); };
   entry.node = React.cloneElement(node, { closeModal: entry.Close }); lab.modals = [...lab.modals, entry]; redraw(); return entry; };
+// A game's menu in the library, built in the layers Steam's has: src/menu.tsx patches it the same way.
+const MenuItem = (p: any) => h(DialogButton, { onClick: () => { lab.menu = ""; redraw(); p.onSelected?.(); } }, p.children);
+class SteamMenu extends React.Component<any> {
+  shouldComponentUpdate() { return true; }
+  render() { return h("div", { className: "s-menu", role: "menu" }, this.props.children, h("span", { className: "s-desc" }, "B Cancel")); }
+}
+const MenuFrame = (p: any) => h(SteamMenu, p);
+class LibraryContextMenu extends React.Component<{ app: { appid: number } }> {
+  AddToNewCollection() {} AddToFavorites() {} BuildManageSubmenu() {}
+  render() {
+    const { app } = this.props, item = (text: string, onSelected: () => void) => h(MenuItem, { key: text, app, onSelected } as any, text);
+    const nav = { AppProperties: () => undefined }, made = h(MenuFrame, { children: [item("Play", () => void openGame(String(app.appid))), item("Add to favorites", () => undefined), item("Manage", () => undefined), item("Properties...", () => nav.AppProperties())] });
+    return Object.defineProperty({ ...made }, "_store", { value: {} }) as any;      // React's development build locks what it makes, Steam's does not
+  }
+}
 w.SP_REACT = React; w.SP_REACTDOM = ReactDOM; w.SP_JSX = { jsx: h };
 w.DFL = {
   GamepadButton, Focusable, DialogButton, Field, Toggle, SliderField, Dropdown, ModalRoot, ConfirmModal, showModal, Router,
@@ -64,7 +85,8 @@ w.DFL = {
   TextField: (p: any) => h("input", { type: "text", "aria-label": p.label ?? "text", value: p.value, onChange: p.onChange }),
   PanelSection: (p: any) => h("div", { className: "s-section" }, p.title && h("h3", null, p.title), p.children), PanelSectionRow: box("s-row"),
   DialogHeader: box("s-title"), DialogBody: box(""), DialogControlsSection: box(""), Spinner: () => h("span", null, "…"),
-  gamepadDialogClasses: {}, staticClasses: { Title: "s-title" }, QuickAccessTab: { Decky: 7 }, findModuleExport: () => undefined, findVar: () => undefined, findSP: () => window,
+  gamepadDialogClasses: {}, staticClasses: { Title: "s-title" }, QuickAccessTab: { Decky: 7 }, findModuleExport: () => undefined, findModuleByExport: () => undefined, findVar: (fits: any) => [LibraryContextMenu].find(fits),
+  MenuItem, afterPatch, beforePatch, findInTree, findInReactTree, findSP: () => window,
   Navigation: { Navigate: (r: string) => { if (lab.routes[r]) { lab.view = "full"; redraw(); } }, CloseSideMenus() {}, OpenQuickAccessMenu() { lab.view = "small"; redraw(); }, NavigateToExternalWeb: (u: string) => console.log("[preview] would open", u) },
 };
 
@@ -119,6 +141,7 @@ function Deck() {
   return h(React.Fragment, null,
     lab.view === "full" && Page && h("div", { id: "route" }, h(Page)),
     lab.view === "small" && h("div", { id: "qam" }, h("div", { className: "rail" }), h("div", { className: "body" }, lab.plugin?.titleView, lab.plugin?.content)),
+    lab.menu && h(LibraryContextMenu, { app: { appid: Number(lab.menu) } }),
     h("div", { className: "bar", style: { top: 0 } }, "Steam"), h("div", { className: "bar", style: { bottom: 0 } }, "A Select   B Back"),
     h("div", { className: "s-toasts" }, lab.toasts.map((t, i) => h("div", { key: i, className: "s-toast", role: "alert", onClick: t.onClick }, h("div", { className: "pic" }, t.logo), h("div", { className: "txt" }, h("b", null, t.title), h("div", null, t.body))))),
     lab.modals.map((m, i) => h("div", { key: i, className: "s-modal", role: "dialog" }, h("div", null, m.node))));
@@ -134,7 +157,9 @@ function Lab() {
   React.useEffect(() => { void call("list_games").then((r) => setGames(r.data.games)); }, []);
   const view = (name: string) => () => { lab.view = name; redraw(); };
   return h(React.Fragment, null, h("b", null, w.demo ? "Demo: sample games, nothing is downloaded" : "Preview"), h("button", { onClick: view("small") }, "Small panel"), h("button", { onClick: view("full") }, "Full screen"),
-    h("label", null, "Open game: ", h("select", { id: "open", value: lab.open, onChange: async (e: any) => { const v = e.target.value; await post("/lab/open", [v]); lab.open = v; redraw(); } },
+    h("label", null, "Open game: ", h("select", { id: "open", value: lab.open, onChange: (e: any) => void openGame(e.target.value) },
+      h("option", { value: "" }, "none"), games.map((g) => h("option", { key: g.appid, value: g.steam || g.appid }, g.name)))),
+    h("label", null, "Library menu of: ", h("select", { id: "menu", value: lab.menu, onChange: (e: any) => { lab.view = ""; lab.menu = e.target.value; redraw(); } },
       h("option", { value: "" }, "none"), games.map((g) => h("option", { key: g.appid, value: g.steam || g.appid }, g.name)))),
     h("button", { onClick: () => post("/lab/updates", [true]) }, "Publish tool updates"),
     h("button", { onClick: () => post("/lab/game_update", [true]) }, "Game update breaks files"),

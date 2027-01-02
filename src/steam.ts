@@ -2,7 +2,11 @@
 import { Navigation, Router } from "@decky/ui";
 
 interface Details { strLaunchOptions?: string; strShortcutLaunchOptions?: string }
+export const ROUTE = "/any-frame-gen";
+export const openPage = () => Navigation.Navigate(ROUTE);
+
 interface Apps {
+  RunGame(id: string, options: string, _: number, from: number): void;
   RegisterForAppDetails(appid: number, fn: (d: Details) => void): { unregister(): void };
   SetAppLaunchOptions(appid: number, options: string): unknown;
   SetShortcutLaunchOptions(appid: number, options: string): unknown;
@@ -40,6 +44,15 @@ export async function writeLaunchOptions(appid: string, options: string, added =
     if ((await readLaunchOptions(appid, added)).trim() === options.trim()) return;
   }
   throw new Error("Steam did not save the launch options.");
+}
+
+/** Opens a game as its Play button does. False when this Steam has no such way in. */
+export function play(appid: string): boolean {
+  const steam = apps(), store = (window as unknown as { appStore?: { GetAppOverviewByAppID(id: number): { m_gameid?: string; gameid?: string; GetGameID?(): string } | null } }).appStore;
+  const app = store?.GetAppOverviewByAppID(Number(appid)), id = app?.m_gameid ?? app?.gameid ?? app?.GetGameID?.();      // an added game runs under a longer number
+  if (!steam.RunGame || !(id || Number(appid) < 2 ** 31)) return false;
+  steam.RunGame(String(id || appid), "", -1, 100);      // 100: from the game's page in the library
+  return true;
 }
 
 /** Decky's own installer. It asks before it replaces anything. False when this Decky has no such way in. */

@@ -34,6 +34,13 @@ test("arrows skip what a game can't use, both ways round", () => {
   assert.equal(m.step(game(), "upscaler", "optiscaler+helixsr", 1), "none");
   assert.equal(m.step(game(), "upscaler", "none", -1), "optiscaler+helixsr");
 });
+test("the entry in the library's menu sets up a game once, then leads to its page", () => {
+  assert.equal(m.menuEntry(game()).text, "Set it up for me and play");
+  assert.equal(m.menuEntry(game({ status: "active" })).plays, false);
+  assert.deepEqual(m.playNews("In the game, turn on DLSS", "R4"), { good: true, title: "Turn on DLSS", body: "In the game. R4: OptiScaler's menu" });
+  assert.equal(m.playNews("In the game, choose DLSS, or FSR if there is no DLSS", "").title, "Choose DLSS");
+  assert.equal(m.playNews("", "R4"), null);
+});
 test("version signs", () => {
   assert.deepEqual(m.versionLine(tools[0]), { sign: "ok", text: "1.0, up to date" });
   assert.deepEqual(m.versionLine({ ...tools[0], update: true, latest: "1.1" }), { sign: "new", text: "1.0 installed, 1.1 available" });

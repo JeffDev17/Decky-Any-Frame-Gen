@@ -251,7 +251,9 @@ class KnownSetups(DeckCase):
         self.ok(tools.SetNotices(self.app)(False))
         self.assertFalse(shown())
         button = lambda: self.ok(tools.ListTools(self.app)())["menu_button"]  # noqa: E731
-        self.assertEqual("", button())
+        self.assertIsNone(button(), "never chosen")
+        self.ok(tools.SetMenuButton(self.app)(""))
+        self.assertEqual("", button(), "chosen: none")
         self.ok(tools.SetMenuButton(self.app)("R4"))
         self.assertEqual(("R4", False), (button(), shown()), "each choice is kept on its own")
         self.fails(tools.SetMenuButton(self.app)("A"), "bad_choice")

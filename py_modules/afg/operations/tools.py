@@ -36,7 +36,7 @@ class ListTools(Operation):
             tools=[self._show(t) for t in self.app.tools.values()],
             plugin={"version": self.app.version, "latest": latest, "url": found.get("notes_url") or PLUGIN_PAGE,
                     "size_mb": found.get("size", 0) // 1000000, "update": newer_plugin(latest, self.app.version)},
-            notices=self.app.store.notices(), menu_button=self.app.store.option("menu_button", ""),
+            notices=self.app.store.notices(), menu_button=self.app.store.option("menu_button", None),     # None: never chosen
             back_buttons=bool(self.app.buttons.device()), checked_at=checked.get("at", 0), check_error=checked.get("error", ""))
 
     def _show(self, tool: Tool) -> Dict[str, Any]:

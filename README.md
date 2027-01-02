@@ -20,6 +20,7 @@
 - **Two views.** A small panel to use while playing, and a full screen with every option. L1 and R1 change tabs.
 - **More than Steam's own games.** Emulator games from EmuDeck, RecompLauncher and other non-Steam games are listed too, and can use MAKO.
 - **Knows the games.** A built-in list of over 600 games says what works and what to turn on inside each one. For the rest, the plugin reads the game's files and decides from those. "Set it up for me" picks and applies the best setup.
+- **One press from the library.** A game's Options menu in Steam has *Set it up for me and play*: the best setup goes in and the game starts.
 - **Tells you if it worked.** A notice when a game starts says which tools are really running. If one is not, the game's page offers the next thing to try as a button.
 - **Updates itself.** When a new version is out, the plugin shows it, downloads and checks it, and Decky asks before installing.
 - **MAKO's own panel, built in.** Unchanged, with all of its controls.
@@ -94,6 +95,12 @@ Its own frame generation goes too; choose MAKO instead. Mods added by hand can't
 3. Press **Download and apply**, and wait for *All set*.
 4. Open the game and choose DLSS in its graphics settings, or FSR if there is no DLSS. For HelixSR on its own, choose AMD FSR.
 5. Adjust MAKO in its tab while you play. OptiScaler changes show up after the game restarts.
+
+### From the library
+
+Highlight a game, press the Options button and choose **Set it up for me and play**. The plugin puts in the best setup, downloads what is missing and starts the game. A notice says what to turn on inside it. If you never chose a back button for OptiScaler's menu, R4 is set for it (beta). A game that already has a setup shows **Any Frame Gen** there instead, which opens its page.
+
+This entry was tested on a pretend Deck only. If your Steam builds its menu another way, the entry doesn't appear and everything else works as before.
 
 ### OptiScaler's own menu
 

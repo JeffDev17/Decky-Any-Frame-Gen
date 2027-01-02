@@ -1,7 +1,7 @@
 // One shared state for the small panel and the full screen, and everything the person can do.
 import { useEffect, useReducer } from "react";
 import { addEventListener, removeEventListener } from "@decky/api";
-import { launchNews, sameSetup, toolsOf, type News, type Told } from "./model";
+import { bestSetup, launchNews, menuEntry, playNews, sameSetup, toolsOf, type News, type Told } from "./model";
 import * as backend from "./backend";
 import type { GameDetail, GameRow, Keep, Kind, Others, PluginInfo, Setup, Source, Tool } from "./backend";
 import * as steam from "./steam";
@@ -13,7 +13,7 @@ export const state = {
   loaded: false, tools: [] as Tool[], plugin: null as PluginInfo | null, checkedAt: 0, checkError: "", checking: false,
   games: [] as GameRow[], open: "", chosen: "", details: {} as Record<string, GameDetail>,
   drafts: {} as Record<string, Setup>, notices: {} as Record<string, Notice>, busy: null as Busy | null,
-  tab: "game", error: "", others: null as Others | null, looking: false, sources: [] as Source[], shelf: "", notices_on: true, menu_button: "", back_buttons: false,
+  tab: "game", error: "", others: null as Others | null, looking: false, sources: [] as Source[], shelf: "", notices_on: true, menu_button: null as string | null, back_buttons: false,
 };
 const watchers = new Set<() => void>();
 export function set(change: Partial<typeof state>) { Object.assign(state, change); watchers.forEach((w) => w()); }
@@ -127,6 +127,38 @@ export async function applyBest(g: GameDetail, best: Setup) {
   if (state.busy) return;
   set({ drafts: { ...state.drafts, [g.appid]: best } });
   await apply(g);
+}
+
+/** A game's menu is opening. A game we have not seen yet was just installed: the next time its menu opens, it is known. */
+let asked = 0;
+export function menuGame(id: string): GameRow | undefined {
+  const row = state.games.find((g) => g.steam === id);
+  if (!row && !state.busy && Date.now() - asked > 15000) { asked = Date.now(); void refresh(); }
+  return row;
+}
+const MENU_BUTTON = "R4";      // for who never chose one
+/** From the game's menu: its page opens to show what happens, the best setup goes in and the game starts. */
+export async function fromMenu(appid: string) {
+  const row = state.games.find((g) => g.appid === appid);
+  if (!row) return;
+  const plays = menuEntry(row).plays, open = runningGame();
+  // The page always shows the open game, so this is said in a notice.
+  if (plays && open && open !== appid) return tell({ good: false, title: "Another game is open", body: "Close it, then try again" }, appid);
+  set({ chosen: appid, tab: "game" });
+  steam.openPage();
+  await look(appid);
+  if (!plays || open || state.busy) return;
+  const g = state.details[appid], best = g && bestSetup(g);
+  if (!best) return;             // its page says why
+  await applyBest(g, best);
+  await look(appid);
+  // Who went on to something else while it downloaded is not pulled into the game.
+  if (state.details[appid].status !== "active" || state.chosen !== appid || steam.runningGame()) return;
+  const menu = toolsOf(best).includes("optiscaler");
+  if (menu && state.back_buttons && state.menu_button === null) await setMenuButton(MENU_BUTTON);
+  if (!steam.play(row.steam)) return;     // the page already says that the game can be opened
+  const news = playNews(state.details[appid].hint, menu && state.back_buttons ? state.menu_button ?? "" : "");
+  if (news) tell(news, appid);
 }
 
 /** The step the check after playing offers. */
@@ -299,8 +331,10 @@ function watchLaunches(show: (news: News, appid: string) => void): () => void {
   return () => clearInterval(timer);
 }
 
+let tell: (news: News, appid: string) => void = () => undefined;
 /** Runs while the plugin is loaded: download progress, notices for starting games, and a quiet look for updates. */
 export function start(show: (news: News, appid: string) => void): () => void {
+  tell = show;
   const stops = [watchLaunches(show), watchMenuButton()];
   const progress = (tool: string, stage: string, done: number, total: number) => {
     if (state.busy) set({ busy: { ...state.busy, tool, stage, done, total } });

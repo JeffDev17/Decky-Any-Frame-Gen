@@ -3,13 +3,12 @@ import { useState } from "react";
 import type { TabItem } from "../ui/parts";
 import { toolsOf } from "../model";
 import { game, set, useApp, useLive } from "../state";
+import { ROUTE } from "../steam";
 import { Art, Bumpers, Button, Icon, TabRow } from "../ui/parts";
 import { css } from "../ui/style";
 import { GameFull, GameList, GameSmall } from "./game";
 import { Welcome } from "./others";
 import { PluginUpdate, ToolPage, ToolsFull, ToolsSmall } from "./tools";
-
-export const ROUTE = "/any-frame-gen";
 
 function useTabs(full: boolean): TabItem[] {
   const s = useApp(), g = game(), used = g ? toolsOf(g.setup) : [];

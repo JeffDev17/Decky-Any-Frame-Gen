@@ -74,6 +74,13 @@ export function bestSetup(g: GameDetail): Setup | null {
   const best = { upscaler: good("upscaler", "optiscaler"), framegen: good("framegen", "mako") };
   return toolsOf(best).length ? best : null;
 }
+/** Our entry in the game's own menu in Steam. A game that has a setup is opened with Play as always, so there it leads to its page. */
+export const menuEntry = (g: GameRow) => g.status === "none" ? { text: "Set it up for me and play", plays: true } : { text: "Any Frame Gen", plays: false };
+/** What is left to do inside a game that was set up and opened in one go. Null when it runs by itself. */
+export function playNews(hint: string, button: string): News | null {
+  const todo = /^In the game, (.+)$/.exec(hint)?.[1].split(",")[0];
+  return todo ? { good: true, title: todo[0].toUpperCase() + todo.slice(1), body: button ? `In the game. ${button}: OptiScaler's menu` : "In the game's graphics options" } : null;
+}
 /** What is known about a game before it is touched. Nothing to say about games on no list. */
 export function knownLine(g: GameDetail): Line | null {
   if (g.source !== "steam" || option(g, "upscaler", "optiscaler")?.level === "no") return null;
