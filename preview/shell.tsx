@@ -134,6 +134,9 @@ document.addEventListener("keydown", (e) => {
   best?.scrollIntoView({ block: "nearest" });
 });
 
+// Steam marks what the D-pad is on with this class, next to the browser's own focus.
+document.addEventListener("focusin", (e) => { document.querySelectorAll(".gpfocus").forEach((n) => n.classList.remove("gpfocus")); (e.target as Element).closest("#deck") && (e.target as Element).classList.add("gpfocus"); });
+
 // ------------------------------------------------------------------ the pretend Deck
 function Deck() {
   useRedraw();

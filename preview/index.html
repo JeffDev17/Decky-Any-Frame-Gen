@@ -20,7 +20,8 @@ body{margin:0;overflow-x:hidden;background:#1b1f24;color:#dcdedf;font:14px/1.4 "
 .s-field input[type=range]{width:100%}
 .s-modal{position:absolute;inset:0;background:#000b;z-index:20;display:flex;align-items:center;justify-content:center}
 .s-modal>div{background:#23262e;padding:20px;width:480px;max-height:460px;overflow:auto}
-:focus-visible{outline:2px solid #fff}
+/* As on a Deck: the focused button turns white unless its colours are fixed, and there are no outlines. */
+#lab :focus-visible,#deck :is(input,select):focus-visible{outline:2px solid #fff}#deck .gpfocus{outline:none!important}#deck button.DialogButton.gpfocus{background:#fff;color:#0e141b}
 .s-menu{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:300px;background:#3d4450;padding:6px 0;display:flex;flex-direction:column;box-shadow:0 10px 40px #000c;z-index:10}.s-menu .DialogButton{text-align:left;padding:9px 16px}.s-menu .s-desc{padding:6px 16px;box-sizing:border-box}
 .s-toasts{position:absolute;right:12px;bottom:46px;z-index:30;display:flex;flex-direction:column;gap:8px}.s-toast{display:flex;gap:4px;align-items:center;width:300px;padding:0 12px 0 0;border-radius:4px;background:#23262e;color:#fff;box-shadow:0 6px 24px #000a;font-size:14px}.s-toast b{font-size:15px}.s-toast .pic{width:48px;height:56px;flex:none}.s-toast .txt{min-width:0;flex:1}.s-toast .txt>*{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 </style></head>

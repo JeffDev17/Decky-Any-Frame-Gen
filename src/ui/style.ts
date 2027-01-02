@@ -21,7 +21,6 @@ export const css = `
 .afg .afg-btn.afg-seg.afg-on{background:linear-gradient(135deg,#7af0a6,#35bd6d)!important;border-color:#a4f7c3!important;color:#04200f!important}
 .afg .afg-btn.afg-card.afg-on{background:linear-gradient(135deg,#143f29,#1b5a39)!important;border-color:#5be08f!important}
 .afg .afg-btn.afg-btn:disabled,.afg .afg-btn.afg-btn.Disabled{background:#17211c!important;border-color:#2a3a32!important;color:#93a69b!important;opacity:1}
-.afg .afg-btn.afg-btn.gpfocus,.afg .afg-btn.afg-btn:focus-visible{outline:2px solid #fff;outline-offset:2px}
 .afg .afg-btn.afg-square.afg-square{width:36px;flex:none;padding:0}
 .afg .afg-btn.afg-fit.afg-fit{width:auto;flex:none}
 .afg .afg-segs{display:flex;flex-wrap:wrap;gap:5px}
@@ -53,4 +52,7 @@ export const css = `
 .afg .afg-toolgrid{display:grid;grid-template-columns:34px minmax(0,1fr) 210px 130px;gap:14px;align-items:center}
 .afg .afg-setting{display:flex;gap:14px;align-items:center}.afg-panel .afg-setting{flex-direction:column;align-items:stretch;gap:8px}
 .afg-full .afg-setting .afg-segs{justify-content:flex-end;max-width:60%}
+/* Where the D-pad is. Steam takes outlines away, and its own sign is the white button that our fixed colours cover, so this is a shadow. It stays within the 3 px the tab row leaves. */
+.afg .afg-btn:is(.gpfocus,:focus-visible):is(.afg-btn,#afg){border-color:#fff!important;box-shadow:0 0 0 2px #fff,inset 0 0 0 2px #06140d,0 0 12px 3px #7df0a8b0!important;position:relative;z-index:1}
+.afg .afg-btn{scroll-margin-block:48px}
 `;

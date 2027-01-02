@@ -55,6 +55,16 @@ const shots = process.env.SHOTS;
     await press("This game"); await page.keyboard.press("e"); await see("Sharpness");
     await page.keyboard.press("q"); await see("Restore original");
   });
+  await step("the button under the D-pad can always be seen", async () => {
+    const ring = () => page.evaluate(() => { const n = document.activeElement, c = getComputedStyle(n), tabs = n.closest(".afg-tabs"), r = n.getBoundingClientRect(), t = tabs?.getBoundingClientRect();
+      return { ours: n.matches(".afg-btn"), name: n.getAttribute("aria-label") || n.textContent, shown: /rgb\(255, 255, 255\) 0px 0px 0px 2px/.test(c.boxShadow) && c.borderTopColor === "rgb(255, 255, 255)", whole: !t || (r.top - t.top >= 2 && r.left - t.left >= 2) }; });
+    const walk = async (keys) => { const seen = new Set(); for (const k of keys) { await page.keyboard.press(k); const at = await ring(); if (!at.ours) continue; assert.ok(at.shown && at.whole, at.name + " does not show the focus"); seen.add(at.name); } return seen; };
+    const down = Array(9).fill("ArrowDown"), side = ["ArrowRight", "ArrowRight", "ArrowLeft"];
+    assert.ok((await walk(["ArrowUp", "ArrowUp", ...side, ...down, ...side])).size >= 6); await shot("7-focus-small");
+    await press("OptiScaler"); assert.ok((await walk([...down, ...side])).size >= 3); await shot("7-focus-settings");
+    await lab.getByRole("button", { name: "Full screen" }).click(); await press("This game"); assert.ok((await walk([...side, ...down, ...side])).size >= 4); await shot("7-focus-full");
+    await lab.getByRole("button", { name: "Small panel" }).click(); await press("This game");
+  });
   await step("an open game is locked", async () => {
     await lab.locator("#open").selectOption("1091500"); await see("This game is open. Close it to switch tools."); await shot("7-open");
     assert.ok(await deck.getByRole("button", { name: "Restore original" }).isDisabled());
